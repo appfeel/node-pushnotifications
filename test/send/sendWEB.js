@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 import sinon from 'sinon';
-import webpush from 'web-push';
+import { WebPushError } from 'web-push';
+import webPushClient from '../../src/utils/webPushClient.js';
 import PN from '../../src/index.js';
 import { testPushSuccess, testPushError, testPushException } from '../util.js';
 
@@ -43,7 +44,7 @@ const webOptions = {
   },
 };
 const pn = new PN(webOptions);
-const pushError = new webpush.WebPushError('forced error', 400, {}, 'errorBody', {});
+const pushError = new WebPushError('forced error', 400, {}, 'errorBody', {});
 
 const testSuccess = testPushSuccess(method, regIds);
 const testError = testPushError(method, regIds, pushError.message);
@@ -52,7 +53,7 @@ const testException = testPushException(pushError.message);
 let sendMethod;
 
 function sendOkMethodAsString() {
-  return sinon.stub(webpush, 'sendNotification').callsFake((regId, message, settings) => {
+  return sinon.stub(webPushClient, 'sendNotification').callsFake((regId, message, settings) => {
     expect(regId).to.be.a('object');
     expect(regIds).to.include(regId);
     expect(message).to.be.a('string');
@@ -67,7 +68,7 @@ function sendOkMethodAsString() {
 }
 
 function sendOkMethodAsObject() {
-  return sinon.stub(webpush, 'sendNotification').callsFake((regId, message, settings) => {
+  return sinon.stub(webPushClient, 'sendNotification').callsFake((regId, message, settings) => {
     expect(regId).to.be.a('object');
     expect(regIds).to.include(regId);
     expect(message).to.be.a('string');
@@ -82,11 +83,11 @@ function sendOkMethodAsObject() {
 }
 
 function sendFailureMethod() {
-  return sinon.stub(webpush, 'sendNotification').callsFake(() => Promise.reject(pushError));
+  return sinon.stub(webPushClient, 'sendNotification').callsFake(() => Promise.reject(pushError));
 }
 
 function sendThrowExceptionMethod() {
-  return sinon.stub(webpush, 'sendNotification').callsFake(() => {
+  return sinon.stub(webPushClient, 'sendNotification').callsFake(() => {
     throw pushError;
   });
 }
@@ -170,5 +171,34 @@ describe('push-notifications-web', () => {
         .then((results) => testException(null, results, done))
         .catch((err) => testException(err, undefined, done));
     });
+  });
+});
+
+describe('webPushClient', () => {
+  // A valid VAPID key pair (the example pair from the web-push docs)
+  const webPushVapidDetails = {
+    subject: 'mailto:test@example.com',
+    publicKey:
+      'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U',
+    privateKey: 'UUxI4O8-FbRouAevSmBQ6o18hgE4nSG3qwvJTfKc-ls',
+  };
+
+  it('sends through the real web-push', async () => {
+    const subscription = {
+      endpoint: 'not a url',
+      keys: {
+        p256dh:
+          'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM',
+        auth: 'tBHItJI5svbpez7KI4CCXg',
+      },
+    };
+    // Fails while parsing the endpoint, before any network request
+    const err = await webPushClient
+      .sendNotification(subscription, 'payload', { vapidDetails: webPushVapidDetails })
+      .then(
+        () => expect.fail('expected rejection'),
+        (error) => error
+      );
+    expect(err.code).to.equal('ERR_INVALID_URL');
   });
 });
