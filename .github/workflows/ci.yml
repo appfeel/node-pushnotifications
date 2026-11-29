@@ -43,5 +43,7 @@ jobs:
             import assert from 'node:assert';
             import PN, { FCM, APN, WEB, WNS, ADM } from 'node-pushnotifications';
             assert.strictEqual(typeof PN, 'function');
-            for (const value of [FCM, APN, WEB, WNS, ADM]) assert.ok(value);
+            for (const [key, value] of Object.entries({ FCM, APN, WEB, WNS, ADM })) assert.ok(value, key);
+            const { default: constants } = await import('node-pushnotifications/src/constants.js');
+            assert.strictEqual(constants.FCM_METHOD, 'fcm');
           "
