@@ -15,7 +15,8 @@
     "ci": "npm run test-cover && npm run lint",
     "prepublishOnly": "npm run lint && npm test",
     "release": "release-it",
-    "lint:fix": "eslint . --fix && prettier --write ."
+    "lint:fix": "eslint . --fix && prettier --write .",
+    "check:package": "bash scripts/check-package.sh"
   },
   "keywords": [
     "push",

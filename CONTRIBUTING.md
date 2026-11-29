@@ -12,13 +12,14 @@ npm ci
 
 ## Commands
 
-| Command              | Description                               |
-| -------------------- | ----------------------------------------- |
-| `npm test`           | Run the tests (mocha)                     |
-| `npm run test-cover` | Run the tests with a coverage report (c8) |
-| `npm run lint`       | ESLint and Prettier check                 |
-| `npm run lint:fix`   | Fix ESLint and Prettier issues            |
-| `npm run format`     | Format with Prettier                      |
+| Command                 | Description                                        |
+| ----------------------- | -------------------------------------------------- |
+| `npm test`              | Run the tests (mocha)                              |
+| `npm run test-cover`    | Run the tests with a coverage report (c8)          |
+| `npm run lint`          | ESLint and Prettier check                          |
+| `npm run lint:fix`      | Fix ESLint and Prettier issues                     |
+| `npm run format`        | Format with Prettier                               |
+| `npm run check:package` | Pack the library and load it like a consumer would |
 
 Source lives in `src/` and is published as is, without a build step. Tests in `test/` are ES modules (`test/package.json` sets `"type": "module"`).
 
