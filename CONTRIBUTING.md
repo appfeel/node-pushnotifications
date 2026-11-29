@@ -2,7 +2,7 @@
 
 ## Setup
 
-Requires Node.js 20 or later.
+Requires Node.js 24 or later. Releasing with `npm run release` needs 24.15 or later (release-it).
 
 ```bash
 git clone https://github.com/appfeel/node-pushnotifications.git
@@ -28,7 +28,7 @@ Source lives in `src/`. `lib/` is build output: it is gitignored and is what get
 1. Fork the repo and create a branch from `master`.
 2. Add tests for new behavior or bug fixes.
 3. Update `README.md` or `docs/` if you change options, payload fields or results.
-4. Make sure `npm test` and `npm run lint` pass. CI runs them on Node.js 20, 22, 24 and 26.
+4. Make sure `npm test` and `npm run lint` pass. CI runs them on Node.js 24.0, the latest 24 and 26.
 
 ## Releases
 

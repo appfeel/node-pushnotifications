@@ -43,7 +43,7 @@ const results = await push.send(
 npm install node-pushnotifications
 ```
 
-Node.js 20 or later is required. The package is CommonJS, and it works with both `require` and `import`.
+Node.js 24 or later is required. The package is CommonJS, and it works with both `require` and `import`.
 
 ## Quick start
 
@@ -229,6 +229,7 @@ Destinations that the library can't route come back in an entry with `method: 'u
 
 ## Upgrading
 
+- Version 7 requires Node.js 24 or later.
 - Version 6 requires Node.js 20 or later.
 - Version 5 removed GCM. Android notifications now go through FCM, so replace `settings.gcm` with `settings.fcm`.
 
