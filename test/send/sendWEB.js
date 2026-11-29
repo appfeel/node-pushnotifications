@@ -173,3 +173,32 @@ describe('push-notifications-web', () => {
     });
   });
 });
+
+describe('webPushClient', () => {
+  // A valid VAPID key pair, generated for tests only
+  const webPushVapidDetails = {
+    subject: 'mailto:test@example.com',
+    publicKey:
+      'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U',
+    privateKey: 'UUxI4O8-FbRouAevSmBQ6o18hgE4nSG3qwvJTfKc-ls',
+  };
+
+  it('sends through the real web-push', async () => {
+    const subscription = {
+      endpoint: 'not a url',
+      keys: {
+        p256dh:
+          'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM',
+        auth: 'tBHItJI5svbpez7KI4CCXg',
+      },
+    };
+    // Fails while parsing the endpoint, before any network request
+    const err = await webPushClient
+      .sendNotification(subscription, 'payload', { vapidDetails: webPushVapidDetails })
+      .then(
+        () => expect.fail('expected rejection'),
+        (error) => error
+      );
+    expect(err.code).to.equal('ERR_INVALID_URL');
+  });
+});
