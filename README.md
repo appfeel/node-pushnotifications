@@ -231,7 +231,7 @@ Destinations that the library can't route come back in an entry with `method: 'u
 
 - Version 7
   - Requires Node.js 24 or later.
-  - The package ships `src/` instead of the Babel output in `lib/`. Deep imports change from `node-pushnotifications/lib/...` to `node-pushnotifications/src/...`.
+  - The package ships `src/` instead of the Babel output in `lib/`. Deep imports change from `node-pushnotifications/lib/...` to `node-pushnotifications/src/...` (with `import`, include the `.js` extension).
 - Version 6
   - Requires Node.js 20 or later.
 - Version 5

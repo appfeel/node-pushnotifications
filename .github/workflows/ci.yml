@@ -39,3 +39,9 @@ jobs:
               assert.strictEqual(results[0].method, 'unknown');
             });
           "
+          node --input-type=module -e "
+            import assert from 'node:assert';
+            import PN, { FCM, APN, WEB, WNS, ADM } from 'node-pushnotifications';
+            assert.strictEqual(typeof PN, 'function');
+            for (const value of [FCM, APN, WEB, WNS, ADM]) assert.ok(value);
+          "
