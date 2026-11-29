@@ -1,6 +1,8 @@
 'use strict';
 
-const firebaseAdmin = require('firebase-admin');
+const { randomUUID } = require('node:crypto');
+const { cert, deleteApp, initializeApp } = require('firebase-admin/app');
+const { getMessaging } = require('firebase-admin/messaging');
 
 const { FCM_METHOD } = require('./constants');
 const FcmMessage = require('./utils/fcmMessage');
@@ -12,11 +14,18 @@ const FCM_BATCH_SIZE = 500;
 const getRecipientList = (obj) =>
   obj.tokens ?? [obj.token, obj.condition, obj.topic].filter(Boolean);
 
-const sendChunk = (firebaseApp, recipients, message) => {
-  const firebaseMessage = message.buildWithRecipients(recipients);
+// Firebase AppOptions passed through from settings.fcm when set
+const APP_OPTIONS = [
+  'httpAgent',
+  'projectId',
+  'databaseURL',
+  'storageBucket',
+  'serviceAccountId',
+  'databaseAuthVariableOverride',
+];
 
-  return firebaseAdmin
-    .messaging(firebaseApp)
+const sendChunk = (firebaseApp, { recipients, firebaseMessage }) =>
+  getMessaging(firebaseApp)
     .sendEachForMulticast(firebaseMessage)
     .then((response) => {
       if (!response) {
@@ -57,70 +66,90 @@ const sendChunk = (firebaseApp, recipients, message) => {
         })),
       };
     });
-};
 
-const sendFCM = (regIds, data, settings) => {
-  const appName = `${settings.fcm.appName}`;
-  const opts = {
-    credential:
-      settings.fcm.credential || firebaseAdmin.credential.cert(settings.fcm.serviceAccountKey),
-  };
-
-  // Add optional Firebase AppOptions properties if provided
-  const optionalProps = [
-    'httpAgent',
-    'httpsAgent',
-    'projectId',
-    'databaseURL',
-    'storageBucket',
-    'serviceAccountId',
-    'databaseAuthVariableOverride',
-  ];
-  optionalProps.forEach((prop) => {
-    if (settings.fcm[prop] !== undefined) {
-      opts[prop] = settings.fcm[prop];
-    }
-  });
-
-  const firebaseApp = firebaseAdmin.initializeApp(opts, appName);
-  firebaseAdmin.INTERNAL.appStore.removeApp(appName);
-
-  const promises = [];
-
-  const fcmMessage = FcmMessage.build(data, settings.fcm);
-
-  let chunk = 0;
-
+// Build every chunk's message before creating the Firebase app, so a payload
+// that fails to build can't leave an app behind
+const buildChunks = (regIds, data) => {
   if (containsValidRecipients(data)) {
     if (data.recipients.to) {
       Object.assign(data.recipients, { topic: data.recipients.to });
     }
+    return [data.recipients];
+  }
+  const chunks = [];
+  for (let start = 0; start === 0 || start < regIds.length; start += FCM_BATCH_SIZE) {
+    chunks.push({ tokens: regIds.slice(start, start + FCM_BATCH_SIZE) });
+  }
+  return chunks;
+};
 
-    promises.push(sendChunk(firebaseApp, data.recipients, fcmMessage));
-  } else {
-    do {
-      const registrationTokens = regIds.slice(chunk * FCM_BATCH_SIZE, (chunk + 1) * FCM_BATCH_SIZE);
-      promises.push(sendChunk(firebaseApp, { tokens: registrationTokens }, fcmMessage));
-      chunk += 1;
-    } while (FCM_BATCH_SIZE * chunk < regIds.length);
+const buildAppOptions = (fcmSettings) => {
+  const credential = fcmSettings.credential || cert(fcmSettings.serviceAccountKey);
+  const opts = { credential };
+  APP_OPTIONS.forEach((prop) => {
+    if (fcmSettings[prop] !== undefined) {
+      opts[prop] = fcmSettings[prop];
+    }
+  });
+  // firebase-admin only detects the project from its own credential class, so a
+  // credential created by another firebase-admin copy needs the ID passed explicitly
+  const projectId =
+    opts.projectId ?? credential.projectId ?? fcmSettings.serviceAccountKey?.project_id;
+  if (projectId !== undefined) {
+    opts.projectId = projectId;
+  }
+  return opts;
+};
+
+const deleteAppQuietly = async (firebaseApp) => {
+  try {
+    await deleteApp(firebaseApp);
+  } catch {
+    // Cleanup errors must not change the send result
+  }
+};
+
+// Delete the app only after every chunk has settled; deleting it earlier fails
+// the chunks still in flight. The async callback turns synchronous throws into
+// rejections, so the app is deleted in every case.
+const sendChunks = async (firebaseApp, chunks) => {
+  const outcomes = await Promise.allSettled(
+    chunks.map(async (chunk) => sendChunk(firebaseApp, chunk))
+  );
+  await deleteAppQuietly(firebaseApp);
+
+  const failed = outcomes.find((outcome) => outcome.status === 'rejected');
+  if (failed) {
+    throw failed.reason;
   }
 
-  return Promise.all(promises).then((results) => {
-    const resumed = {
-      method: FCM_METHOD,
-      success: 0,
-      failure: 0,
-      message: [],
-    };
-
-    results.forEach((result) => {
-      resumed.success += result.success;
-      resumed.failure += result.failure;
-      resumed.message.push(...result.message);
-    });
-
-    return resumed;
+  const resumed = {
+    method: FCM_METHOD,
+    success: 0,
+    failure: 0,
+    message: [],
+  };
+  outcomes.forEach(({ value }) => {
+    resumed.success += value.success;
+    resumed.failure += value.failure;
+    resumed.message.push(...value.message);
   });
+  return resumed;
+};
+
+const sendFCM = (regIds, data, settings) => {
+  const fcmMessage = FcmMessage.build(data, settings.fcm);
+  const chunks = buildChunks(regIds, data).map((recipients) => ({
+    recipients,
+    firebaseMessage: fcmMessage.buildWithRecipients(recipients),
+  }));
+
+  // A new app per call, as before: concurrent sends never share or reuse an app.
+  // The unique name avoids clashes in firebase-admin's app registry.
+  const appName = `${settings.fcm.appName ?? 'node-pushnotifications'}:${randomUUID()}`;
+  const firebaseApp = initializeApp(buildAppOptions(settings.fcm), appName);
+
+  return sendChunks(firebaseApp, chunks);
 };
 
 module.exports = sendFCM;

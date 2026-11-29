@@ -231,6 +231,7 @@ Destinations that the library can't route come back in an entry with `method: 'u
 
 - Version 7
   - Requires Node.js 24 or later.
+  - Uses firebase-admin 14. If you pass your own `credential` that isn't a service account credential, for example `applicationDefault()`, also set `settings.fcm.projectId`.
   - The package ships `src/` instead of the Babel output in `lib/`. Deep imports change from `node-pushnotifications/lib/...` to `node-pushnotifications/src/...` (with `import`, include the `.js` extension and use the default import, e.g. `import constants from 'node-pushnotifications/src/constants.js'`).
 - Version 6
   - Requires Node.js 20 or later.
