@@ -121,7 +121,7 @@ const devices = [
 ];
 ```
 
-The last entry is a Web Push subscription, the object your service worker gets from `pushManager.subscribe()`. Any other object without both `id` and `type` is treated as one.
+The last entry is a Web Push subscription, the object your service worker gets from `pushManager.subscribe()`. Any other object without both `id` and `type` is treated as one, unless it has a `topic` or `condition` and no `endpoint`.
 
 FCM topics and conditions are destinations too, for example `{ type: FCM, topic: 'news' }`. See [Topics and conditions](docs/fcm.md#topics-and-conditions).
 

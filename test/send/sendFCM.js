@@ -49,6 +49,8 @@ const asMulticast = (fake) =>
   function sendEach(messages) {
     const shared = { ...messages[0] };
     delete shared.token;
+    // Every message must be the shared payload plus its own token
+    messages.forEach((m) => expect(m).to.deep.equal({ ...shared, token: m.token }));
     return fake.call(this, { ...shared, tokens: messages.map((m) => m.token) });
   };
 
@@ -571,6 +573,12 @@ describe('push-notifications-fcm', () => {
         topic,
         `${regIds[0]}-2`,
       ]);
+    });
+
+    it('sends a non-string id as a token', async () => {
+      const [result] = await pn.send([{ id: 12345, type: 'fcm' }], message);
+      expect(sentMessages[0].token).to.equal(12345);
+      expect(result.message[0].regId).to.equal(12345);
     });
 
     it('fails only the destination FCM rejects', async () => {

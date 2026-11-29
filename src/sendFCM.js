@@ -13,7 +13,7 @@ const FCM_BATCH_SIZE = 500;
 // The FCM target for a destination: a device token, or a { type: 'fcm' } topic or condition.
 // Only the target keys are passed on, so other fields of the caller's object never reach FCM.
 const toTarget = (destination) => {
-  if (typeof destination === 'string') {
+  if (typeof destination !== 'object' || destination === null) {
     return { token: destination };
   }
   const target = {};

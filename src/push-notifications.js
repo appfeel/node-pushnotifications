@@ -47,19 +47,22 @@ class PN {
   }
 
   getPushMethodByRegId(regId) {
-    if (isObject(regId) && !('id' in regId) && ('topic' in regId || 'condition' in regId)) {
-      // FCM topic or condition: { type: 'fcm', topic } or { type: 'fcm', condition }
+    // FCM topic or condition: { type: 'fcm', topic } or { type: 'fcm', condition }.
+    // Objects with an endpoint are Web Push subscriptions, even with extra fields.
+    if (
+      isObject(regId) &&
+      !('id' in regId) &&
+      !('endpoint' in regId) &&
+      ('topic' in regId || 'condition' in regId)
+    ) {
       if (regId.type === FCM_METHOD) {
         return { regId, pushMethod: FCM_METHOD };
       }
-      // A Web Push subscription may carry extra fields such as topic; it has an endpoint
-      if (!('endpoint' in regId)) {
-        return {
-          regId,
-          pushMethod: UNKNOWN_METHOD,
-          reason: "Unknown destination. For an FCM topic or condition, add type: 'fcm'",
-        };
-      }
+      return {
+        regId,
+        pushMethod: UNKNOWN_METHOD,
+        reason: "Unknown destination. For an FCM topic or condition, add type: 'fcm'",
+      };
     }
 
     if (typeof regId === 'object' && (!regId.type || !regId.id)) {
@@ -99,12 +102,16 @@ class PN {
   }
 
   send(_regIds, data, callback) {
-    if (data?.recipients !== undefined) {
+    const { recipients } = data ?? {};
+    if (isObject(recipients) && ['to', 'condition', 'topic'].some((key) => key in recipients)) {
       const err = new Error(
         "data.recipients was removed in 7.0. Pass { type: 'fcm', topic } or { type: 'fcm', condition } as a destination instead"
       );
-      callback?.(err);
-      return Promise.reject(err);
+      // Same contract as other failures: the callback runs asynchronously, send() rejects
+      return Promise.reject(err).catch((error) => {
+        callback?.(error);
+        throw error;
+      });
     }
 
     const promises = [];

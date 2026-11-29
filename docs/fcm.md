@@ -112,7 +112,7 @@ See the [payload reference](payload.md#android-fcm) for every Android field.
 
 Each failed destination in `message[]` carries the original `firebase-admin` error, including its [`code`](https://firebase.google.com/docs/cloud-messaging/manage-tokens#detect-invalid-token-responses-from-the-fcm-backend). Use `messaging/registration-token-not-registered` to find tokens you should delete.
 
-Network and authentication failures are reported the same way, on every destination they affect, for example with `app/invalid-credential`. `send()` only rejects when the message can't be built or the project ID can't be determined.
+Network and authentication failures are reported the same way, on every destination they affect, for example with `messaging/unknown-error` or `app/invalid-credential`. `send()` only rejects when the message can't be built, the credential can't be created from `serviceAccountKey`, or the project ID can't be determined.
 
 ## Topics and conditions
 

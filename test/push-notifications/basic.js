@@ -341,6 +341,42 @@ describe('push-notifications: instantiation and class properties', () => {
       expect(callback).to.have.been.calledOnceWith(err);
     });
 
+    it('rejects data.recipients.condition too', async () => {
+      const pn = new PN();
+      const err = await pn
+        .send(['some-token'], { title: 't', recipients: { condition: "'a' in topics" } })
+        .then(
+          () => expect.fail('expected rejection'),
+          (error) => error
+        );
+      expect(err.message).to.include('data.recipients');
+    });
+
+    it('ignores empty data.recipients, as before', async () => {
+      const pn = new PN();
+      const results = await pn.send([], { title: 't', recipients: {} });
+      expect(results[0].method).to.equal('none');
+    });
+
+    it('rejects instead of throwing when the callback throws', async () => {
+      const pn = new PN();
+      const boom = new Error('boom');
+      const pending = pn.send(['some-token'], { title: 't', recipients: { to: 'news' } }, () => {
+        throw boom;
+      });
+      const err = await pending.then(
+        () => expect.fail('expected rejection'),
+        (error) => error
+      );
+      expect(err).to.equal(boom);
+    });
+
+    it('routes a subscription with type fcm and topic to Web Push', () => {
+      const pn = new PN();
+      const subscription = { endpoint: 'https://push.example.com/1', type: 'fcm', topic: 'x' };
+      expect(pn.getPushMethodByRegId(subscription).pushMethod).to.equal(WEB_METHOD);
+    });
+
     it('reports a topic without type as unknown, with the hint', async () => {
       const pn = new PN();
       const [result] = await pn.send([{ topic: 'news' }], { title: 't' });
