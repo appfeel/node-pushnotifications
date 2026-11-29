@@ -241,6 +241,35 @@ describe('push-notifications-wns-access-token', () => {
         });
     });
 
+    it('rejects without an unhandled rejection when wns throws', async () => {
+      const unhandled = [];
+      const onUnhandled = (reason) => unhandled.push(reason);
+      process.on('unhandledRejection', onUnhandled);
+
+      const tokens = [];
+      stub = sinon.stub(wns, 'sendTileSquareBlock').callsFake((channel, message, options, cb) => {
+        tokens.push(options.accessToken);
+        if (tokens.length === 1) throw fErr;
+        setTimeout(() => cb(null, { newAccessToken: 'refreshed' }), 5);
+      });
+
+      try {
+        const err = await tokenPn()
+          .send(regIds, data)
+          .then(
+            () => null,
+            (error) => error
+          );
+        // Give Node a turn to report a rejection that was left unhandled
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(err).to.equal(fErr);
+        expect(tokens).to.deep.equal(['initial', 'initial', 'refreshed']);
+        expect(unhandled).to.deep.equal([]);
+      } finally {
+        process.off('unhandledRejection', onUnhandled);
+      }
+    });
+
     it('keeps the current token when wns issues no new one', () => {
       const tokens = [];
       stub = sinon.stub(wns, 'sendTileSquareBlock').callsFake((channel, message, options, cb) => {
