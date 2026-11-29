@@ -352,10 +352,12 @@ describe('push-notifications: instantiation and class properties', () => {
       expect(err.message).to.include('data.recipients');
     });
 
-    it('ignores empty data.recipients, as before', async () => {
+    it('ignores empty or null data.recipients, as before', async () => {
       const pn = new PN();
-      const results = await pn.send([], { title: 't', recipients: {} });
-      expect(results[0].method).to.equal('none');
+      const [withEmpty] = await pn.send([], { title: 't', recipients: {} });
+      const [withNull] = await pn.send([], { title: 't', recipients: null });
+      expect(withEmpty.method).to.equal('none');
+      expect(withNull.method).to.equal('none');
     });
 
     it('rejects instead of throwing when the callback throws', async () => {
