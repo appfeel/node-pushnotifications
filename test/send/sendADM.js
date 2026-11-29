@@ -110,6 +110,27 @@ describe('push-notifications-adm', () => {
     });
   });
 
+  describe('string custom', () => {
+    let stub;
+
+    beforeEach(() => {
+      stub = sinon
+        .stub(adm.Sender.prototype, 'send')
+        .callsFake((message, regId, cb) => cb(null, {}));
+    });
+
+    afterEach(() => {
+      stub.restore();
+    });
+
+    it('sends it as data.message', async () => {
+      await pn.send([regIds[0]], { ...data, custom: 'hi' });
+      const [message] = stub.firstCall.args;
+      expect(message.data).to.include({ message: 'hi' });
+      expect(message.data).to.not.have.any.keys('0', '1');
+    });
+  });
+
   describe('send push notifications error', () => {
     before(() => {
       sendMethod = sendErrorMethod();

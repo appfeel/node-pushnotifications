@@ -2,6 +2,7 @@
 
 const adm = require('node-adm');
 const { ADM_METHOD } = require('./constants');
+const { customToObject } = require('./utils/tools');
 
 const sendADM = (regIds, _data, settings) => {
   const resumed = {
@@ -17,7 +18,7 @@ const sendADM = (regIds, _data, settings) => {
   const message = {
     expiresAfter: expiry - Math.floor(Date.now() / 1000) || timeToLive || 28 * 86400,
     consolidationKey,
-    data: { ...data, ...custom },
+    data: { ...data, ...customToObject(custom) },
   };
 
   regIds.forEach((regId) => {
