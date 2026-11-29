@@ -33,4 +33,38 @@ node --input-type=module -e "
   assert.strictEqual(constants.FCM_METHOD, 'fcm');
 "
 
+# Compile a TypeScript consumer against the installed package, with the
+# repo's TypeScript and with the last 5.x release
+npm install --no-save @types/node@24 typescript5@npm:typescript@5.9 > /dev/null
+
+cat > esm.mts << 'EOF'
+import PushNotifications, { FCM, type Result } from 'node-pushnotifications';
+const push = new PushNotifications({ fcm: { appName: 'app', serviceAccountKey: './key.json' } });
+const results: Result[] = await push.send([{ id: 'token', type: FCM }], { title: 'Hi' });
+const first = results[0];
+if (first?.method === 'fcm') {
+  const code: string | undefined = first.message[0]?.error?.code;
+}
+EOF
+
+cat > cjs.cts << 'EOF'
+import PushNotifications = require('node-pushnotifications');
+const push = new PushNotifications({ apn: { production: false } });
+push.send([{ type: PushNotifications.FCM, topic: 'news' }], { body: 'Hi' }, () => {});
+EOF
+
+cat > interop.ts << 'EOF'
+import PushNotifications from 'node-pushnotifications';
+new PushNotifications().send('token', { title: 'Hi' });
+EOF
+
+ts_flags=(--noEmit --strict --skipLibCheck false --types node)
+for tsc in "$repo_dir/node_modules/.bin/tsc" ./node_modules/typescript5/bin/tsc; do
+  "$tsc" --version
+  "$tsc" "${ts_flags[@]}" --module nodenext --moduleResolution nodenext esm.mts cjs.cts
+done
+# Older CommonJS projects on TypeScript 5
+./node_modules/typescript5/bin/tsc "${ts_flags[@]}" --module commonjs --moduleResolution node10 \
+  --esModuleInterop --target es2022 interop.ts
+
 echo 'Package check passed'

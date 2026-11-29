@@ -36,6 +36,7 @@ const results = await push.send(
 - APNs token (`.p8`) and certificate auth
 - Silent pushes on iOS and Android
 - Promise and callback APIs
+- TypeScript types included
 
 ## Installation
 
@@ -44,6 +45,8 @@ npm install node-pushnotifications
 ```
 
 Node.js 24 or later is required. The package is CommonJS, and it works with both `require` and `import`.
+
+TypeScript types ship with the package. If you have `@types/node-pushnotifications` installed, remove it.
 
 ## Quick start
 
@@ -199,14 +202,23 @@ The [payload reference](docs/payload.md) lists every field.
 
 `success` counts the notifications the service accepted. It doesn't confirm that they reached the device. `method` is one of `'fcm'`, `'apn'`, `'webPush'`, `'wns'` or `'adm'`. `originalRegId` and `messageId` are only set for FCM.
 
-When a single device fails, the promise still resolves, and that device's entry has an `error`. This is how you find tokens to delete:
+When a single device fails, the promise still resolves, and that device's entry has an `error`. This is how you find FCM tokens and Web Push subscriptions to delete:
 
 ```js
-const stale = results
+const staleTokens = results
+  .filter((r) => r.method === 'fcm')
   .flatMap((r) => r.message)
   .filter((m) => m.error?.code === 'messaging/registration-token-not-registered')
   .map((m) => m.regId);
+
+const expiredSubscriptions = results
+  .filter((r) => r.method === 'webPush')
+  .flatMap((r) => r.message)
+  .filter((m) => m.error?.statusCode === 404 || m.error?.statusCode === 410)
+  .map((m) => m.regId);
 ```
+
+In TypeScript, checking `method` narrows each entry's `regId` and `error` to that service's types.
 
 When a whole service fails, for example because of wrong APNs credentials or an FCM project ID that can't be determined, the promise rejects. The results from the other services are lost in that case.
 
