@@ -84,7 +84,7 @@
     "sinon-chai": "3.5.0"
   },
   "engines": {
-    "node": ">=20.x.x"
+    "node": ">=24"
   },
   "readmeFilename": "README.md",
   "homepage": "https://github.com/appfeel/node-pushnotifications",
