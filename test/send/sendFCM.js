@@ -519,6 +519,24 @@ describe('push-notifications-fcm', () => {
     });
   });
 
+  describe('string alert', () => {
+    let stub;
+
+    beforeEach(() => {
+      stub = sinon.stub(fbMessaging.prototype, 'sendEach').resolves(okResponse);
+    });
+
+    afterEach(() => {
+      stub.restore();
+    });
+
+    it('sends the string as the apns alert text', async () => {
+      await pn.send(regIds, { ...message, alert: 'Hello' });
+      const [[sent]] = stub.firstCall.args;
+      expect(sent.apns.payload.aps.alert).to.equal('Hello');
+    });
+  });
+
   describe('topics and conditions', () => {
     let stub;
     let sentMessages;

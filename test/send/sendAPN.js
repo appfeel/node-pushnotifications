@@ -466,6 +466,26 @@ describe('push-notifications-apn', () => {
     });
   });
 
+  describe('string alert', () => {
+    let sentMessage;
+
+    before(() => {
+      sendMethod = sinon.stub(apn.Provider.prototype, 'send').callsFake((message, _regIds) => {
+        sentMessage = message;
+        return Promise.resolve({ sent: _regIds });
+      });
+    });
+
+    after(() => {
+      sendMethod.restore();
+    });
+
+    it('sends the string as the alert text', async () => {
+      await pn.send(regIds, { ...data, alert: 'Hello' });
+      expect(sentMessage.aps.alert).to.equal('Hello');
+    });
+  });
+
   describe('parse title-loc-args and loc-args', () => {
     describe('when valid string args are passed in alert object', () => {
       before(() => {

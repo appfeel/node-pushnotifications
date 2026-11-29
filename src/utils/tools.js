@@ -39,6 +39,10 @@ const toJSONorUndefined = (value) => {
 
 const alertLocArgsToJSON = (data) => {
   const alert = data.alert ?? {};
+  // A string alert is the message text, with no loc args to parse
+  if (typeof alert === 'string') {
+    return data;
+  }
   return {
     ...data,
     alert: {
