@@ -55,7 +55,7 @@
     "@parse/node-apn": "8.2.0",
     "firebase-admin": "14.5.1",
     "node-adm": "0.9.1",
-    "web-push": "3.6.7",
+    "web-push": "4.0.0",
     "wns": "0.5.4"
   },
   "devDependencies": {

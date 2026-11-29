@@ -1,6 +1,6 @@
 'use strict';
 
-const webPush = require('web-push');
+const webPushClient = require('./utils/webPushClient');
 const { WEB_METHOD } = require('./constants');
 
 const stringify = (data) => (typeof data === 'string' ? data : JSON.stringify(data));
@@ -8,7 +8,7 @@ const stringify = (data) => (typeof data === 'string' ? data : JSON.stringify(da
 const sendWebPush = async (regIds, data, settings) => {
   const payload = stringify(data);
   const promises = regIds.map((regId) =>
-    webPush
+    webPushClient
       .sendNotification(regId, payload, settings.web)
       .then(() => ({
         success: 1,
