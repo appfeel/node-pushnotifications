@@ -17,8 +17,9 @@ const extractTimeToLive = (data) => {
 
 const expiryFromTtl = (ttl) => ttl + Math.floor(Date.now() / 1000);
 
-// A string custom is sent as { message }, as in the Android data
-const customToObject = (custom) => (typeof custom === 'string' ? { message: custom } : custom);
+// A string custom is sent as { message }, as in the Android data. An empty one adds nothing.
+const customToObject = (custom) =>
+  typeof custom === 'string' && custom !== '' ? { message: custom } : custom;
 
 const extractExpiry = (data) => {
   if (typeof data?.expiry === 'number') return data.expiry;

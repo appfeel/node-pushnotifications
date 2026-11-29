@@ -506,6 +506,11 @@ describe('push-notifications-apn', () => {
       expect(payload.message).to.equal('hi');
       expect(payload).to.not.have.any.keys('0', '1');
     });
+
+    it('adds nothing for an empty string', async () => {
+      await pn.send(regIds, { ...data, custom: '' });
+      expect(sentMessage.toJSON()).to.not.have.any.keys('message');
+    });
   });
 
   describe('parse title-loc-args and loc-args', () => {
