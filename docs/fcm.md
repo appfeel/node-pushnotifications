@@ -1,6 +1,6 @@
 # FCM
 
-Firebase Cloud Messaging delivers to Android apps, and to iOS apps that use the Firebase SDK. node-pushnotifications sends through [`firebase-admin`](https://firebase.google.com/docs/admin/setup) with `sendEachForMulticast`, in batches of 500 tokens.
+Firebase Cloud Messaging delivers to Android apps, and to iOS apps that use the Firebase SDK. node-pushnotifications sends through [`firebase-admin`](https://firebase.google.com/docs/admin/setup) with `sendEach`, one message per destination, in batches of 500.
 
 Each FCM message carries both an `android` and an `apns` part. That way the same token list works for Android devices and for iOS devices registered with Firebase.
 
@@ -110,13 +110,27 @@ See the [payload reference](payload.md#android-fcm) for every Android field.
 
 ## Errors
 
-Each failed device in `message[]` carries the original `firebase-admin` error, including its [`code`](https://firebase.google.com/docs/cloud-messaging/manage-tokens#detect-invalid-token-responses-from-the-fcm-backend). Use `messaging/registration-token-not-registered` to find tokens you should delete.
+Each failed destination in `message[]` carries the original `firebase-admin` error, including its [`code`](https://firebase.google.com/docs/cloud-messaging/manage-tokens#detect-invalid-token-responses-from-the-fcm-backend). Use `messaging/registration-token-not-registered` to find tokens you should delete.
 
-If a whole batch fails, for example because of a network or authentication error, `send()` rejects.
+Network and authentication failures are reported the same way, on every destination they affect, for example with `app/invalid-credential`. `send()` only rejects when the message can't be built or the project ID can't be determined.
 
 ## Topics and conditions
 
-Sending to FCM topics or conditions is not supported at the moment. The library sends every FCM message with `sendEachForMulticast`, which requires device tokens.
+Pass a topic or a condition as a destination, with `type: 'fcm'`:
+
+```js
+await push.send(
+  [
+    { type: 'fcm', topic: 'news' },
+    { type: 'fcm', condition: "'news' in topics && 'sports' in topics" },
+  ],
+  data
+);
+```
+
+They can be mixed with device tokens and other services in one call. Each topic or condition gets one entry in the FCM result's `message[]`, with `regId` set to the object you passed and FCM's `messageId`. FCM delivers to the subscribed devices itself, so there are no per-device results.
+
+The destination's `topic` is the FCM topic name. It's unrelated to `data.topic`, the APNs bundle ID.
 
 ## Proxies
 

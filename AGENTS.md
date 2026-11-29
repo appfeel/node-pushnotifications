@@ -23,6 +23,6 @@ Run tests and lint before finishing a change.
 ## Conventions
 
 - CommonJS in `src/`, published without a build step. Every file starts with `'use strict'`. Code is Prettier formatted (see `.prettierrc`).
-- Per-device failures go in `message[]`. Only service-level failures reject.
+- Per-destination failures go in `message[]`, including FCM network and credential errors (firebase-admin 14 reports them per message). Only service-level failures reject.
 - When adding a `data` field: update the builder in `src/utils/tools.js`, add a test, and add it to `docs/payload.md`.
 - Keep the results format stable. Changing it is a breaking change.

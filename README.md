@@ -121,7 +121,9 @@ const devices = [
 ];
 ```
 
-The last entry is a Web Push subscription, the object your service worker gets from `pushManager.subscribe()`. Any object that doesn't have both `id` and `type` is treated as one.
+The last entry is a Web Push subscription, the object your service worker gets from `pushManager.subscribe()`. Any other object without both `id` and `type` is treated as one.
+
+FCM topics and conditions are destinations too, for example `{ type: FCM, topic: 'news' }`. See [Topics and conditions](docs/fcm.md#topics-and-conditions).
 
 <details>
 <summary>Plain string tokens</summary>
@@ -206,7 +208,7 @@ const stale = results
   .map((m) => m.regId);
 ```
 
-When a whole service fails, for example because of wrong APNs credentials or an FCM network error, the promise rejects. The results from the other services are lost in that case.
+When a whole service fails, for example because of wrong APNs credentials or an FCM project ID that can't be determined, the promise rejects. The results from the other services are lost in that case.
 
 Destinations that the library can't route come back in an entry with `method: 'unknown'`. If you pass no destinations, nothing is sent and you get a single entry with `method: 'none'`.
 
@@ -231,6 +233,7 @@ Destinations that the library can't route come back in an entry with `method: 'u
 
 - Version 7
   - Requires Node.js 24 or later.
+  - FCM topics and conditions are now destinations: `{ type: 'fcm', topic }` or `{ type: 'fcm', condition }`. `data.recipients` didn't work in recent versions and now makes `send()` reject.
   - Uses firebase-admin 14. If you pass your own `credential` that isn't a service account credential, for example `applicationDefault()`, also set `settings.fcm.projectId`.
   - The package ships `src/` instead of the Babel output in `lib/`. Deep imports change from `node-pushnotifications/lib/...` to `node-pushnotifications/src/...` (with `import`, include the `.js` extension and use the default import, e.g. `import constants from 'node-pushnotifications/src/constants.js'`).
 - Version 6

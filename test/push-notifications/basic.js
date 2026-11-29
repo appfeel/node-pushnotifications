@@ -293,6 +293,60 @@ describe('push-notifications: instantiation and class properties', () => {
       expect(pn.getPushMethodByRegId(regIds.unknownRegId).regId).to.equal(regIds.unknownRegId);
       expect(pn.getPushMethodByRegId(regIds.unknownRegId).pushMethod).to.equal(UNKNOWN_METHOD);
     });
+
+    it('FCM topic and condition destinations', () => {
+      const pn = new PN();
+      const topic = { type: 'fcm', topic: 'news' };
+      const condition = { type: 'fcm', condition: "'news' in topics" };
+      expect(pn.getPushMethodByRegId(topic)).to.deep.equal({
+        regId: topic,
+        pushMethod: FCM_METHOD,
+      });
+      expect(pn.getPushMethodByRegId(topic).regId).to.equal(topic);
+      expect(pn.getPushMethodByRegId(condition).pushMethod).to.equal(FCM_METHOD);
+    });
+
+    it('topic without type is unknown, with a hint', () => {
+      const pn = new PN();
+      const result = pn.getPushMethodByRegId({ topic: 'news' });
+      expect(result.pushMethod).to.equal(UNKNOWN_METHOD);
+      expect(result.reason).to.include("type: 'fcm'");
+    });
+
+    it('objects with a topic field keep their routing', () => {
+      const pn = new PN();
+      // Web Push subscription stored with extra fields
+      const subscription = { endpoint: 'https://push.example.com/1', keys: {}, topic: 'x' };
+      expect(pn.getPushMethodByRegId(subscription).pushMethod).to.equal(WEB_METHOD);
+      // APNs row whose topic is the bundle ID
+      const apnRow = { id: regIds.iOSRegId, type: APN_METHOD, topic: 'com.example.app' };
+      expect(pn.getPushMethodByRegId(apnRow)).to.deep.equal({
+        regId: regIds.iOSRegId,
+        pushMethod: APN_METHOD,
+      });
+    });
+  });
+
+  describe('send() with removed or unknown destinations', () => {
+    it('rejects data.recipients with a pointer to topic destinations', async () => {
+      const pn = new PN();
+      const callback = spy();
+      const err = await pn
+        .send(['some-token'], { title: 't', recipients: { to: 'news' } }, callback)
+        .then(
+          () => expect.fail('expected rejection'),
+          (error) => error
+        );
+      expect(err.message).to.include("type: 'fcm'");
+      expect(callback).to.have.been.calledOnceWith(err);
+    });
+
+    it('reports a topic without type as unknown, with the hint', async () => {
+      const pn = new PN();
+      const [result] = await pn.send([{ topic: 'news' }], { title: 't' });
+      expect(result.method).to.equal(UNKNOWN_METHOD);
+      expect(result.message[0].error.message).to.include("type: 'fcm'");
+    });
   });
 
   describe('callback that throws', () => {

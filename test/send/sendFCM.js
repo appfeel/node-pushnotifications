@@ -43,15 +43,22 @@ const fcmOpts = {
 const pn = new PN(fcmOpts);
 const okResponse = { successCount: 1, failureCount: 0, responses: [{ error: null }] };
 const fakeCredential = () => ({ getAccessToken: () => Promise.resolve({}) });
+// FCM sends go through sendEach with one message per destination. The fakes in this
+// file check the multicast shape: the shared message fields plus the list of tokens.
+const asMulticast = (fake) =>
+  function sendEach(messages) {
+    const shared = { ...messages[0] };
+    delete shared.token;
+    return fake.call(this, { ...shared, tokens: messages.map((m) => m.token) });
+  };
 
 const testSuccess = testPushSuccess(method, regIds);
 
 let sendMethod;
 
 function sendOkMethod() {
-  return sinon
-    .stub(fbMessaging.prototype, 'sendEachForMulticast')
-    .callsFake(function sendFCM(firebaseMessage) {
+  return sinon.stub(fbMessaging.prototype, 'sendEach').callsFake(
+    asMulticast(function sendFCM(firebaseMessage) {
       const { custom, analyticsLabel, android_channel_id, ...notificationData } = message;
 
       expect(firebaseMessage.tokens).to.deep.equal(regIds);
@@ -96,7 +103,8 @@ function sendOkMethod() {
         failureCount: 0,
         responses: [{ error: null }],
       });
-    });
+    })
+  );
 }
 
 describe('push-notifications-fcm', () => {
@@ -122,12 +130,14 @@ describe('push-notifications-fcm', () => {
     });
 
     before(() => {
-      sendMethod = sinon.stub(fbMessaging.prototype, 'sendEachForMulticast').callsFake(() =>
-        Promise.resolve({
-          successCount: 0,
-          failureCount: 1,
-          responses: [{ success: false, error: notRegistered }],
-        })
+      sendMethod = sinon.stub(fbMessaging.prototype, 'sendEach').callsFake(
+        asMulticast(() =>
+          Promise.resolve({
+            successCount: 0,
+            failureCount: 1,
+            responses: [{ success: false, error: notRegistered }],
+          })
+        )
       );
     });
 
@@ -151,12 +161,14 @@ describe('push-notifications-fcm', () => {
     const messageId = 'projects/test/messages/1';
 
     before(() => {
-      sendMethod = sinon.stub(fbMessaging.prototype, 'sendEachForMulticast').callsFake(() =>
-        Promise.resolve({
-          successCount: 1,
-          failureCount: 0,
-          responses: [{ success: true, messageId }],
-        })
+      sendMethod = sinon.stub(fbMessaging.prototype, 'sendEach').callsFake(
+        asMulticast(() =>
+          Promise.resolve({
+            successCount: 1,
+            failureCount: 0,
+            responses: [{ success: true, messageId }],
+          })
+        )
       );
     });
 
@@ -176,8 +188,8 @@ describe('push-notifications-fcm', () => {
 
     before(() => {
       sendMethod = sinon
-        .stub(fbMessaging.prototype, 'sendEachForMulticast')
-        .callsFake(() => Promise.reject(transportError));
+        .stub(fbMessaging.prototype, 'sendEach')
+        .callsFake(asMulticast(() => Promise.reject(transportError)));
     });
 
     after(() => {
@@ -212,9 +224,8 @@ describe('push-notifications-fcm', () => {
     const chunkError = new Error('second chunk failed');
 
     before(() => {
-      sendMethod = sinon
-        .stub(fbMessaging.prototype, 'sendEachForMulticast')
-        .callsFake(({ tokens }) =>
+      sendMethod = sinon.stub(fbMessaging.prototype, 'sendEach').callsFake(
+        asMulticast(({ tokens }) =>
           tokens.length === 1
             ? Promise.reject(chunkError)
             : Promise.resolve({
@@ -222,7 +233,8 @@ describe('push-notifications-fcm', () => {
                 failureCount: 0,
                 responses: tokens.map(() => ({ success: true })),
               })
-        );
+        )
+      );
     });
 
     after(() => {
@@ -244,15 +256,15 @@ describe('push-notifications-fcm', () => {
     const manyRegIds = Array.from({ length: 501 }, (_, i) => `${regIds[0]}-${i}`);
 
     before(() => {
-      sendMethod = sinon
-        .stub(fbMessaging.prototype, 'sendEachForMulticast')
-        .callsFake(({ tokens }) =>
+      sendMethod = sinon.stub(fbMessaging.prototype, 'sendEach').callsFake(
+        asMulticast(({ tokens }) =>
           Promise.resolve({
             successCount: tokens.length,
             failureCount: 0,
             responses: tokens.map((_, i) => ({ success: true, messageId: `m${i}` })),
           })
-        );
+        )
+      );
     });
 
     after(() => {
@@ -274,8 +286,8 @@ describe('push-notifications-fcm', () => {
   describe('empty FCM response', () => {
     before(() => {
       sendMethod = sinon
-        .stub(fbMessaging.prototype, 'sendEachForMulticast')
-        .callsFake(() => Promise.resolve(undefined));
+        .stub(fbMessaging.prototype, 'sendEach')
+        .callsFake(asMulticast(() => Promise.resolve(undefined)));
     });
 
     after(() => {
@@ -297,8 +309,8 @@ describe('push-notifications-fcm', () => {
   describe('response without per-recipient results', () => {
     before(() => {
       sendMethod = sinon
-        .stub(fbMessaging.prototype, 'sendEachForMulticast')
-        .callsFake(() => Promise.resolve({ successCount: 1, failureCount: 0 }));
+        .stub(fbMessaging.prototype, 'sendEach')
+        .callsFake(asMulticast(() => Promise.resolve({ successCount: 1, failureCount: 0 })));
     });
 
     after(() => {
@@ -317,12 +329,12 @@ describe('push-notifications-fcm', () => {
     // Sends once and returns the options the Firebase app was created with
     const appOptionsFor = async (fcm) => {
       let options;
-      const stub = sinon
-        .stub(fbMessaging.prototype, 'sendEachForMulticast')
-        .callsFake(function captureOptions() {
+      const stub = sinon.stub(fbMessaging.prototype, 'sendEach').callsFake(
+        asMulticast(function captureOptions() {
           options = this.app.options;
           return Promise.resolve(okResponse);
-        });
+        })
+      );
       try {
         await new PN({ fcm: { credential: fakeCredential(), ...fcm } }).send(regIds, message);
       } finally {
@@ -369,6 +381,14 @@ describe('push-notifications-fcm', () => {
       expect(options.projectId).to.equal('from-credential');
     });
 
+    it('ignores serviceAccountKey for projectId when a credential is set', async () => {
+      const options = await appOptionsFor({
+        credential: fakeCredential(),
+        serviceAccountKey: { project_id: 'from-key' },
+      });
+      expect(options.projectId).to.equal(undefined);
+    });
+
     it('prefers an explicit projectId over the credential', async () => {
       const credential = { ...fakeCredential(), projectId: 'from-credential' };
       const options = await appOptionsFor({ credential, projectId: 'explicit' });
@@ -390,22 +410,20 @@ describe('push-notifications-fcm', () => {
     });
 
     it('deletes the app after a successful send', async () => {
-      stub = sinon.stub(fbMessaging.prototype, 'sendEachForMulticast').resolves(okResponse);
+      stub = sinon.stub(fbMessaging.prototype, 'sendEach').resolves(okResponse);
       await pn.send(regIds, message);
       expect(getApps()).to.have.lengthOf(baseline);
     });
 
     it('deletes the app after a failed send', async () => {
-      stub = sinon
-        .stub(fbMessaging.prototype, 'sendEachForMulticast')
-        .rejects(new Error('transport failure'));
+      stub = sinon.stub(fbMessaging.prototype, 'sendEach').rejects(new Error('transport failure'));
       const [result] = await pn.send(regIds, message).catch((err) => [err]);
       expect(result).to.be.an('error');
       expect(getApps()).to.have.lengthOf(baseline);
     });
 
     it('creates no app when the message cannot be built', async () => {
-      stub = sinon.stub(fbMessaging.prototype, 'sendEachForMulticast').resolves(okResponse);
+      stub = sinon.stub(fbMessaging.prototype, 'sendEach').resolves(okResponse);
       const circular = {};
       circular.self = circular;
       const err = await pn.send(regIds, { ...message, custom: circular }).then(
@@ -425,23 +443,25 @@ describe('push-notifications-fcm', () => {
         secondChunkDone = resolve;
       });
       stub = sinon
-        .stub(fbMessaging.prototype, 'sendEachForMulticast')
+        .stub(fbMessaging.prototype, 'sendEach')
         .onFirstCall()
         .rejects(new Error('first chunk failed'))
         .onSecondCall()
         .callsFake(
-          (msg) =>
-            new Promise((resolve) => {
-              setTimeout(() => {
-                appsWhileSecondChunkRuns = getApps().length;
-                resolve({
-                  successCount: msg.tokens.length,
-                  failureCount: 0,
-                  responses: msg.tokens.map(() => ({ error: null })),
-                });
-                secondChunkDone();
-              }, 20);
-            })
+          asMulticast(
+            (msg) =>
+              new Promise((resolve) => {
+                setTimeout(() => {
+                  appsWhileSecondChunkRuns = getApps().length;
+                  resolve({
+                    successCount: msg.tokens.length,
+                    failureCount: 0,
+                    responses: msg.tokens.map(() => ({ error: null })),
+                  });
+                  secondChunkDone();
+                }, 20);
+              })
+          )
         );
 
       const err = await pn.send(tokens, message).then(
@@ -456,9 +476,9 @@ describe('push-notifications-fcm', () => {
       expect(getApps()).to.have.lengthOf(baseline);
     });
 
-    it('deletes the app when sendEachForMulticast throws synchronously', async () => {
+    it('deletes the app when sendEach throws synchronously', async () => {
       const syncError = new Error('sync throw');
-      stub = sinon.stub(fbMessaging.prototype, 'sendEachForMulticast').throws(syncError);
+      stub = sinon.stub(fbMessaging.prototype, 'sendEach').throws(syncError);
       const err = await pn.send(regIds, message).then(
         () => expect.fail('expected rejection'),
         (error) => error
@@ -469,12 +489,12 @@ describe('push-notifications-fcm', () => {
 
     it('names the app after settings.fcm.appName', async () => {
       const appNames = [];
-      stub = sinon
-        .stub(fbMessaging.prototype, 'sendEachForMulticast')
-        .callsFake(function recordApp() {
+      stub = sinon.stub(fbMessaging.prototype, 'sendEach').callsFake(
+        asMulticast(function recordApp() {
           appNames.push(this.app.name);
           return Promise.resolve(okResponse);
-        });
+        })
+      );
       await new PN({ fcm: { appName: 'my-app', credential: fakeCredential() } }).send(
         regIds,
         message
@@ -485,15 +505,98 @@ describe('push-notifications-fcm', () => {
 
     it('uses a separate app for each concurrent send', async () => {
       const appNames = [];
-      stub = sinon
-        .stub(fbMessaging.prototype, 'sendEachForMulticast')
-        .callsFake(function recordApp() {
+      stub = sinon.stub(fbMessaging.prototype, 'sendEach').callsFake(
+        asMulticast(function recordApp() {
           appNames.push(this.app.name);
           return Promise.resolve(okResponse);
-        });
+        })
+      );
       await Promise.all([pn.send(regIds, message), pn.send(regIds, message)]);
       expect(new Set(appNames).size).to.equal(2);
       expect(getApps()).to.have.lengthOf(baseline);
+    });
+  });
+
+  describe('topics and conditions', () => {
+    let stub;
+    let sentMessages;
+    const ok = (messages) => ({
+      successCount: messages.length,
+      failureCount: 0,
+      responses: messages.map((_, i) => ({ success: true, messageId: `msg-${i}` })),
+    });
+
+    beforeEach(() => {
+      sentMessages = [];
+      stub = sinon.stub(fbMessaging.prototype, 'sendEach').callsFake((messages) => {
+        sentMessages.push(...messages);
+        return Promise.resolve(ok(messages));
+      });
+    });
+
+    afterEach(() => {
+      stub.restore();
+    });
+
+    it('sends to a topic', async () => {
+      const destination = { type: 'fcm', topic: 'news' };
+      const [result] = await pn.send([destination], message);
+      expect(sentMessages).to.have.lengthOf(1);
+      expect(sentMessages[0].topic).to.equal('news');
+      expect(sentMessages[0]).to.not.have.any.keys('token', 'condition', 'type');
+      expect(sentMessages[0].android.notification.title).to.equal(message.title);
+      expect(result.success).to.equal(1);
+      expect(result.message[0].regId).to.equal(destination);
+      expect(result.message[0].originalRegId).to.equal(destination);
+      expect(result.message[0].messageId).to.equal('msg-0');
+    });
+
+    it('sends to a condition', async () => {
+      const destination = { type: 'fcm', condition: "'news' in topics" };
+      await pn.send([destination], message);
+      expect(sentMessages[0].condition).to.equal("'news' in topics");
+      expect(sentMessages[0]).to.not.have.any.keys('token', 'topic', 'type');
+    });
+
+    it('mixes tokens and topics in input order', async () => {
+      const topic = { type: 'fcm', topic: 'news' };
+      const [result] = await pn.send([regIds[0], topic, `${regIds[0]}-2`], message);
+      expect(sentMessages.map((m) => m.token ?? m.topic)).to.deep.equal([
+        regIds[0],
+        'news',
+        `${regIds[0]}-2`,
+      ]);
+      expect(result.message.map((m) => m.regId)).to.deep.equal([
+        regIds[0],
+        topic,
+        `${regIds[0]}-2`,
+      ]);
+    });
+
+    it('fails only the destination FCM rejects', async () => {
+      stub.restore();
+      const invalid = Object.assign(new Error('Invalid topic'), {
+        code: 'messaging/invalid-argument',
+      });
+      stub = sinon.stub(fbMessaging.prototype, 'sendEach').resolves({
+        successCount: 1,
+        failureCount: 1,
+        responses: [
+          { success: false, error: invalid },
+          { success: true, messageId: 'msg-1' },
+        ],
+      });
+      const [result] = await pn.send(
+        [
+          { type: 'fcm', topic: 'bad topic' },
+          { type: 'fcm', topic: 'news' },
+        ],
+        message
+      );
+      expect(result.success).to.equal(1);
+      expect(result.failure).to.equal(1);
+      expect(result.message[0].error).to.equal(invalid);
+      expect(result.message[1].messageId).to.equal('msg-1');
     });
   });
 });

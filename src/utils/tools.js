@@ -70,22 +70,6 @@ const getParsedAlertOrDefault = (data) => {
   return alertLocArgsToJSON(withAlert);
 };
 
-const pathIsString = (path) => (val) => {
-  const current = path.reduce((acc, key) => {
-    if (acc && typeof acc === 'object') {
-      return acc[key];
-    }
-    return null;
-  }, val);
-  return typeof current === 'string';
-};
-
-const containsValidRecipients = (obj) => {
-  const checkTo = pathIsString(['recipients', 'to'])(obj);
-  const checkCondition = pathIsString(['recipients', 'condition'])(obj);
-  return checkTo || checkCondition;
-};
-
 const buildAndroidNotification = (data) => {
   const notification = data.fcm_notification || {
     title: data.title,
@@ -204,8 +188,6 @@ const buildApnsMessage = (data) => {
 module.exports = {
   ttlAndroid: extractTimeToLive,
   apnsExpiry: extractExpiry,
-
-  containsValidRecipients,
 
   buildApnsMessage,
   buildAndroidMessage,
