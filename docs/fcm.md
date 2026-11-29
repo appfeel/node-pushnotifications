@@ -31,18 +31,18 @@ const push = new PushNotifications({
 
 These options go in `settings.fcm`. Most are passed on to Firebase's [`AppOptions`](https://firebase.google.com/docs/reference/admin/node/firebase-admin.app.appoptions).
 
-| Option                         | Description                                                                  |
-| ------------------------------ | ---------------------------------------------------------------------------- |
-| `appName`                      | The name of the Firebase app instance the library creates.                   |
-| `serviceAccountKey`            | The contents of a service account JSON file. Use this or `credential`.       |
-| `credential`                   | A `firebase-admin` credential. It takes precedence over `serviceAccountKey`. |
-| `projectId`                    | The Google Cloud project ID.                                                 |
-| `databaseURL`                  | The Realtime Database URL.                                                   |
-| `storageBucket`                | The Cloud Storage bucket.                                                    |
-| `serviceAccountId`             | The service account email.                                                   |
-| `databaseAuthVariableOverride` | The `auth` override for Realtime Database rules.                             |
-| `httpAgent`                    | Passed to Firebase. It does not apply to FCM sends, see [Proxies](#proxies). |
-| `phonegap`                     | Set to `true` to send data-only messages for the legacy Cordova push plugin. |
+| Option                         | Description                                                                                                                                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `appName`                      | Prefix for the Firebase app the library creates for each send. A unique suffix is added, and the app is deleted after the send.            |
+| `serviceAccountKey`            | The contents of a service account JSON file. Use this or `credential`.                                                                     |
+| `credential`                   | A `firebase-admin` credential. It takes precedence over `serviceAccountKey`.                                                               |
+| `projectId`                    | The Google Cloud project ID. When not set, it is taken from `credential` or `serviceAccountKey`. Set it when using `applicationDefault()`. |
+| `databaseURL`                  | The Realtime Database URL.                                                                                                                 |
+| `storageBucket`                | The Cloud Storage bucket.                                                                                                                  |
+| `serviceAccountId`             | The service account email.                                                                                                                 |
+| `databaseAuthVariableOverride` | The `auth` override for Realtime Database rules.                                                                                           |
+| `httpAgent`                    | Passed to Firebase. It does not apply to FCM sends, see [Proxies](#proxies).                                                               |
+| `phonegap`                     | Set to `true` to send data-only messages for the legacy Cordova push plugin.                                                               |
 
 ## The generated message
 

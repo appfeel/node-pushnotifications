@@ -1,7 +1,8 @@
+import http from 'node:http';
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { Messaging as fbMessaging } from 'firebase-admin/messaging';
-import firebaseAdmin from 'firebase-admin';
+import { getApps } from 'firebase-admin/app';
 import PN from '../../src/index.js';
 import { testPushSuccess } from '../util.js';
 
@@ -40,6 +41,8 @@ const fcmOpts = {
   },
 };
 const pn = new PN(fcmOpts);
+const okResponse = { successCount: 1, failureCount: 0, responses: [{ error: null }] };
+const fakeCredential = () => ({ getAccessToken: () => Promise.resolve({}) });
 
 const testSuccess = testPushSuccess(method, regIds);
 
@@ -310,357 +313,160 @@ describe('push-notifications-fcm', () => {
     });
   });
 
-  describe('proxy support', () => {
-    it('should accept httpAgent in settings', (done) => {
-      const mockHttpAgent = {};
-      const mockInitializeApp = sinon.stub(firebaseAdmin, 'initializeApp').returns({
-        messaging: () => ({
-          sendEachForMulticast: () =>
-            Promise.resolve({
-              successCount: 1,
-              failureCount: 0,
-              responses: [{ error: null }],
-            }),
-        }),
-      });
-
-      const fcmOptsWithProxy = {
-        fcm: {
-          name: 'testAppNameProxy',
-          credential: { getAccessToken: () => Promise.resolve({}) },
-          httpAgent: mockHttpAgent,
-        },
-      };
-
-      const pnWithProxy = new PN(fcmOptsWithProxy);
-
-      pnWithProxy
-        .send(regIds, message)
-        .then(() => {
-          // Verify that initializeApp was called with httpAgent
-          const callArgs = mockInitializeApp.getCall(0).args[0];
-          expect(callArgs.httpAgent).to.equal(mockHttpAgent);
-          mockInitializeApp.restore();
-          done();
-        })
-        .catch((err) => {
-          mockInitializeApp.restore();
-          done(err);
+  describe('Firebase AppOptions', () => {
+    // Sends once and returns the options the Firebase app was created with
+    const appOptionsFor = async (fcm) => {
+      let options;
+      const stub = sinon
+        .stub(fbMessaging.prototype, 'sendEachForMulticast')
+        .callsFake(function captureOptions() {
+          options = this.app.options;
+          return Promise.resolve(okResponse);
         });
+      try {
+        await new PN({ fcm: { credential: fakeCredential(), ...fcm } }).send(regIds, message);
+      } finally {
+        stub.restore();
+      }
+      return options;
+    };
+
+    const forwarded = {
+      projectId: 'my-firebase-project',
+      databaseURL: 'https://my-database.firebaseio.com',
+      storageBucket: 'my-bucket.appspot.com',
+      serviceAccountId: 'my-service@my-project.iam.gserviceaccount.com',
+      databaseAuthVariableOverride: { uid: 'test-user-123' },
+    };
+
+    Object.entries(forwarded).forEach(([key, value]) => {
+      it(`passes ${key} to the Firebase app`, async () => {
+        const options = await appOptionsFor({ [key]: value });
+        expect(options[key]).to.deep.equal(value);
+      });
     });
 
-    it('should accept httpsAgent in settings', (done) => {
-      const mockHttpsAgent = {};
-      const mockInitializeApp = sinon.stub(firebaseAdmin, 'initializeApp').returns({
-        messaging: () => ({
-          sendEachForMulticast: () =>
-            Promise.resolve({
-              successCount: 1,
-              failureCount: 0,
-              responses: [{ error: null }],
-            }),
-        }),
-      });
-
-      const fcmOptsWithProxy = {
-        fcm: {
-          name: 'testAppNameProxyHttps',
-          credential: { getAccessToken: () => Promise.resolve({}) },
-          httpsAgent: mockHttpsAgent,
-        },
-      };
-
-      const pnWithProxy = new PN(fcmOptsWithProxy);
-
-      pnWithProxy
-        .send(regIds, message)
-        .then(() => {
-          // Verify that initializeApp was called with httpsAgent
-          const callArgs = mockInitializeApp.getCall(0).args[0];
-          expect(callArgs.httpsAgent).to.equal(mockHttpsAgent);
-          mockInitializeApp.restore();
-          done();
-        })
-        .catch((err) => {
-          mockInitializeApp.restore();
-          done(err);
-        });
+    it('passes the same httpAgent instance', async () => {
+      const httpAgent = new http.Agent({ keepAlive: true });
+      const options = await appOptionsFor({ httpAgent });
+      expect(options.httpAgent).to.equal(httpAgent);
+      httpAgent.destroy();
     });
 
-    it('should accept both httpAgent and httpsAgent in settings', (done) => {
-      const mockHttpAgent = {};
-      const mockHttpsAgent = {};
-      const mockInitializeApp = sinon.stub(firebaseAdmin, 'initializeApp').returns({
-        messaging: () => ({
-          sendEachForMulticast: () =>
-            Promise.resolve({
-              successCount: 1,
-              failureCount: 0,
-              responses: [{ error: null }],
-            }),
-        }),
-      });
+    it('passes several options together', async () => {
+      const options = await appOptionsFor(forwarded);
+      expect(options).to.deep.include(forwarded);
+    });
 
-      const fcmOptsWithProxy = {
-        fcm: {
-          name: 'testAppNameProxyBoth',
-          credential: { getAccessToken: () => Promise.resolve({}) },
-          httpAgent: mockHttpAgent,
-          httpsAgent: mockHttpsAgent,
-        },
-      };
+    it('does not pass httpsAgent, which is not a Firebase option', async () => {
+      const options = await appOptionsFor({ httpsAgent: {} });
+      expect(options).to.not.have.property('httpsAgent');
+    });
 
-      const pnWithProxy = new PN(fcmOptsWithProxy);
+    it('takes projectId from the credential when not set', async () => {
+      const credential = { ...fakeCredential(), projectId: 'from-credential' };
+      const options = await appOptionsFor({ credential });
+      expect(options.projectId).to.equal('from-credential');
+    });
 
-      pnWithProxy
-        .send(regIds, message)
-        .then(() => {
-          // Verify that initializeApp was called with both agents
-          const callArgs = mockInitializeApp.getCall(0).args[0];
-          expect(callArgs.httpAgent).to.equal(mockHttpAgent);
-          expect(callArgs.httpsAgent).to.equal(mockHttpsAgent);
-          mockInitializeApp.restore();
-          done();
-        })
-        .catch((err) => {
-          mockInitializeApp.restore();
-          done(err);
-        });
+    it('prefers an explicit projectId over the credential', async () => {
+      const credential = { ...fakeCredential(), projectId: 'from-credential' };
+      const options = await appOptionsFor({ credential, projectId: 'explicit' });
+      expect(options.projectId).to.equal('explicit');
     });
   });
 
-  describe('Firebase Admin SDK AppOptions support', () => {
-    it('should accept projectId in settings', (done) => {
-      const mockInitializeApp = sinon.stub(firebaseAdmin, 'initializeApp').returns({
-        messaging: () => ({
-          sendEachForMulticast: () =>
-            Promise.resolve({
-              successCount: 1,
-              failureCount: 0,
-              responses: [{ error: null }],
-            }),
-        }),
-      });
+  describe('Firebase app lifecycle', () => {
+    let stub;
+    let baseline;
 
-      const fcmOptsWithProjectId = {
-        fcm: {
-          name: 'testAppNameProjectId',
-          credential: { getAccessToken: () => Promise.resolve({}) },
-          projectId: 'my-firebase-project',
-        },
-      };
-
-      const pnWithProjectId = new PN(fcmOptsWithProjectId);
-
-      pnWithProjectId
-        .send(regIds, message)
-        .then(() => {
-          const callArgs = mockInitializeApp.getCall(0).args[0];
-          expect(callArgs.projectId).to.equal('my-firebase-project');
-          mockInitializeApp.restore();
-          done();
-        })
-        .catch((err) => {
-          mockInitializeApp.restore();
-          done(err);
-        });
+    beforeEach(() => {
+      baseline = getApps().length;
     });
 
-    it('should accept databaseURL in settings', (done) => {
-      const mockInitializeApp = sinon.stub(firebaseAdmin, 'initializeApp').returns({
-        messaging: () => ({
-          sendEachForMulticast: () =>
-            Promise.resolve({
-              successCount: 1,
-              failureCount: 0,
-              responses: [{ error: null }],
-            }),
-        }),
-      });
-
-      const fcmOptsWithDatabaseURL = {
-        fcm: {
-          name: 'testAppNameDatabaseURL',
-          credential: { getAccessToken: () => Promise.resolve({}) },
-          databaseURL: 'https://my-database.firebaseio.com',
-        },
-      };
-
-      const pnWithDatabaseURL = new PN(fcmOptsWithDatabaseURL);
-
-      pnWithDatabaseURL
-        .send(regIds, message)
-        .then(() => {
-          const callArgs = mockInitializeApp.getCall(0).args[0];
-          expect(callArgs.databaseURL).to.equal('https://my-database.firebaseio.com');
-          mockInitializeApp.restore();
-          done();
-        })
-        .catch((err) => {
-          mockInitializeApp.restore();
-          done(err);
-        });
+    afterEach(() => {
+      stub?.restore();
+      stub = undefined;
     });
 
-    it('should accept storageBucket in settings', (done) => {
-      const mockInitializeApp = sinon.stub(firebaseAdmin, 'initializeApp').returns({
-        messaging: () => ({
-          sendEachForMulticast: () =>
-            Promise.resolve({
-              successCount: 1,
-              failureCount: 0,
-              responses: [{ error: null }],
-            }),
-        }),
-      });
-
-      const fcmOptsWithStorageBucket = {
-        fcm: {
-          name: 'testAppNameStorageBucket',
-          credential: { getAccessToken: () => Promise.resolve({}) },
-          storageBucket: 'my-bucket.appspot.com',
-        },
-      };
-
-      const pnWithStorageBucket = new PN(fcmOptsWithStorageBucket);
-
-      pnWithStorageBucket
-        .send(regIds, message)
-        .then(() => {
-          const callArgs = mockInitializeApp.getCall(0).args[0];
-          expect(callArgs.storageBucket).to.equal('my-bucket.appspot.com');
-          mockInitializeApp.restore();
-          done();
-        })
-        .catch((err) => {
-          mockInitializeApp.restore();
-          done(err);
-        });
+    it('deletes the app after a successful send', async () => {
+      stub = sinon.stub(fbMessaging.prototype, 'sendEachForMulticast').resolves(okResponse);
+      await pn.send(regIds, message);
+      expect(getApps()).to.have.lengthOf(baseline);
     });
 
-    it('should accept serviceAccountId in settings', (done) => {
-      const mockInitializeApp = sinon.stub(firebaseAdmin, 'initializeApp').returns({
-        messaging: () => ({
-          sendEachForMulticast: () =>
-            Promise.resolve({
-              successCount: 1,
-              failureCount: 0,
-              responses: [{ error: null }],
-            }),
-        }),
-      });
-
-      const fcmOptsWithServiceAccountId = {
-        fcm: {
-          name: 'testAppNameServiceAccountId',
-          credential: { getAccessToken: () => Promise.resolve({}) },
-          serviceAccountId: 'my-service@my-project.iam.gserviceaccount.com',
-        },
-      };
-
-      const pnWithServiceAccountId = new PN(fcmOptsWithServiceAccountId);
-
-      pnWithServiceAccountId
-        .send(regIds, message)
-        .then(() => {
-          const callArgs = mockInitializeApp.getCall(0).args[0];
-          expect(callArgs.serviceAccountId).to.equal(
-            'my-service@my-project.iam.gserviceaccount.com'
-          );
-          mockInitializeApp.restore();
-          done();
-        })
-        .catch((err) => {
-          mockInitializeApp.restore();
-          done(err);
-        });
+    it('deletes the app after a failed send', async () => {
+      stub = sinon
+        .stub(fbMessaging.prototype, 'sendEachForMulticast')
+        .rejects(new Error('transport failure'));
+      const [result] = await pn.send(regIds, message).catch((err) => [err]);
+      expect(result).to.be.an('error');
+      expect(getApps()).to.have.lengthOf(baseline);
     });
 
-    it('should accept databaseAuthVariableOverride in settings', (done) => {
-      const mockInitializeApp = sinon.stub(firebaseAdmin, 'initializeApp').returns({
-        messaging: () => ({
-          sendEachForMulticast: () =>
-            Promise.resolve({
-              successCount: 1,
-              failureCount: 0,
-              responses: [{ error: null }],
-            }),
-        }),
-      });
-
-      const authOverride = { uid: 'test-user-123' };
-      const fcmOptsWithAuthOverride = {
-        fcm: {
-          name: 'testAppNameAuthOverride',
-          credential: { getAccessToken: () => Promise.resolve({}) },
-          databaseAuthVariableOverride: authOverride,
-        },
-      };
-
-      const pnWithAuthOverride = new PN(fcmOptsWithAuthOverride);
-
-      pnWithAuthOverride
-        .send(regIds, message)
-        .then(() => {
-          const callArgs = mockInitializeApp.getCall(0).args[0];
-          expect(callArgs.databaseAuthVariableOverride).to.deep.equal(authOverride);
-          mockInitializeApp.restore();
-          done();
-        })
-        .catch((err) => {
-          mockInitializeApp.restore();
-          done(err);
-        });
+    it('creates no app when the message cannot be built', async () => {
+      stub = sinon.stub(fbMessaging.prototype, 'sendEachForMulticast').resolves(okResponse);
+      const circular = {};
+      circular.self = circular;
+      const err = await pn.send(regIds, { ...message, custom: circular }).then(
+        () => expect.fail('expected rejection'),
+        (error) => error
+      );
+      expect(err.message).to.match(/circular/i);
+      expect(stub.called).to.equal(false);
+      expect(getApps()).to.have.lengthOf(baseline);
     });
 
-    it('should accept multiple Firebase AppOptions together', (done) => {
-      const mockInitializeApp = sinon.stub(firebaseAdmin, 'initializeApp').returns({
-        messaging: () => ({
-          sendEachForMulticast: () =>
-            Promise.resolve({
-              successCount: 1,
-              failureCount: 0,
-              responses: [{ error: null }],
-            }),
-        }),
+    it('waits for every chunk before deleting the app', async () => {
+      const tokens = Array.from({ length: 501 }, (_, i) => `${regIds[0]}-${i}`);
+      let appsWhileSecondChunkRuns;
+      let secondChunkDone;
+      const secondChunkFinished = new Promise((resolve) => {
+        secondChunkDone = resolve;
       });
+      stub = sinon
+        .stub(fbMessaging.prototype, 'sendEachForMulticast')
+        .onFirstCall()
+        .rejects(new Error('first chunk failed'))
+        .onSecondCall()
+        .callsFake(
+          (msg) =>
+            new Promise((resolve) => {
+              setTimeout(() => {
+                appsWhileSecondChunkRuns = getApps().length;
+                resolve({
+                  successCount: msg.tokens.length,
+                  failureCount: 0,
+                  responses: msg.tokens.map(() => ({ error: null })),
+                });
+                secondChunkDone();
+              }, 20);
+            })
+        );
 
-      const mockHttpAgent = {};
-      const authOverride = { uid: 'test-user-456' };
-      const fcmOptsWithMultiple = {
-        fcm: {
-          name: 'testAppNameMultiple',
-          credential: { getAccessToken: () => Promise.resolve({}) },
-          projectId: 'my-firebase-project',
-          databaseURL: 'https://my-database.firebaseio.com',
-          storageBucket: 'my-bucket.appspot.com',
-          serviceAccountId: 'my-service@my-project.iam.gserviceaccount.com',
-          databaseAuthVariableOverride: authOverride,
-          httpAgent: mockHttpAgent,
-        },
-      };
+      const err = await pn.send(tokens, message).then(
+        () => expect.fail('expected rejection'),
+        (error) => error
+      );
+      await secondChunkFinished;
 
-      const pnWithMultiple = new PN(fcmOptsWithMultiple);
+      expect(err.message).to.equal('first chunk failed');
+      // The app still existed while the second chunk was in flight
+      expect(appsWhileSecondChunkRuns).to.equal(baseline + 1);
+      expect(getApps()).to.have.lengthOf(baseline);
+    });
 
-      pnWithMultiple
-        .send(regIds, message)
-        .then(() => {
-          const callArgs = mockInitializeApp.getCall(0).args[0];
-          expect(callArgs.projectId).to.equal('my-firebase-project');
-          expect(callArgs.databaseURL).to.equal('https://my-database.firebaseio.com');
-          expect(callArgs.storageBucket).to.equal('my-bucket.appspot.com');
-          expect(callArgs.serviceAccountId).to.equal(
-            'my-service@my-project.iam.gserviceaccount.com'
-          );
-          expect(callArgs.databaseAuthVariableOverride).to.deep.equal(authOverride);
-          expect(callArgs.httpAgent).to.equal(mockHttpAgent);
-          mockInitializeApp.restore();
-          done();
-        })
-        .catch((err) => {
-          mockInitializeApp.restore();
-          done(err);
+    it('uses a separate app for each concurrent send', async () => {
+      const appNames = [];
+      stub = sinon
+        .stub(fbMessaging.prototype, 'sendEachForMulticast')
+        .callsFake(function recordApp() {
+          appNames.push(this.app.name);
+          return Promise.resolve(okResponse);
         });
+      await Promise.all([pn.send(regIds, message), pn.send(regIds, message)]);
+      expect(new Set(appNames).size).to.equal(2);
+      expect(getApps()).to.have.lengthOf(baseline);
     });
   });
 });

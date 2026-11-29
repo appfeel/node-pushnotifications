@@ -3,7 +3,7 @@
 # the way a consumer would, with require and with import.
 set -euo pipefail
 
-repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
+repo_dir="$(cd -- "$(dirname -- "$0")/.." > /dev/null && pwd)"
 work_dir="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/check-package.XXXXXX")"
 trap 'rm -rf "$work_dir"' EXIT
 
