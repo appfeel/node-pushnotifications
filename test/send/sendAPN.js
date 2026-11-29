@@ -12,7 +12,7 @@ import { testPushSuccess, testPushError, testPushException } from '../util.js';
 // Mock apn certificate loading to prevent file access
 before(() => {
   // Stub out the Provider constructor to avoid certificate loading
-  sinon.stub(apn, 'Provider', function mockProvider(options) {
+  sinon.stub(apn, 'Provider').callsFake(function mockProvider(options) {
     this.client = { config: options };
   });
   // Ensure prototype methods exist for tests to stub
@@ -63,7 +63,7 @@ let sendMethod;
 
 function sendOkMethod() {
   // Don't use arrow function because we use this!!
-  return sinon.stub(apn.Provider.prototype, 'send', function sendAPN(message, _regIds) {
+  return sinon.stub(apn.Provider.prototype, 'send').callsFake(function sendAPN(message, _regIds) {
     // Validate config uses dummy cert/key
     expect(this.client.config).to.be.an('object').includes.keys(['cert', 'key']);
     expect(this.client.config.cert).to.eql('DUMMY_CERT');
@@ -94,7 +94,7 @@ function sendOkMethod() {
 }
 
 function sendFailureMethod1() {
-  return sinon.stub(apn.Provider.prototype, 'send', (message, _regIds) =>
+  return sinon.stub(apn.Provider.prototype, 'send').callsFake((message, _regIds) =>
     Promise.resolve({
       failed: _regIds.map((regId) => ({
         device: regId,
@@ -105,7 +105,7 @@ function sendFailureMethod1() {
   );
 }
 function sendFailureMethod2() {
-  return sinon.stub(apn.Provider.prototype, 'send', (message, _regIds) =>
+  return sinon.stub(apn.Provider.prototype, 'send').callsFake((message, _regIds) =>
     Promise.resolve({
       failed: _regIds.map((regId) => ({
         device: regId,
@@ -118,7 +118,7 @@ function sendFailureMethod2() {
 }
 
 function sendErrorMethod() {
-  return sinon.stub(apn.Provider.prototype, 'send', (message, _regIds) =>
+  return sinon.stub(apn.Provider.prototype, 'send').callsFake((message, _regIds) =>
     Promise.resolve({
       failed: _regIds.map((regId) => ({
         device: regId,
@@ -129,7 +129,7 @@ function sendErrorMethod() {
 }
 
 function sendThrowExceptionMethod() {
-  return sinon.stub(apn.Provider.prototype, 'send', () => Promise.reject(fErr));
+  return sinon.stub(apn.Provider.prototype, 'send').callsFake(() => Promise.reject(fErr));
 }
 
 describe('push-notifications-apn', () => {
@@ -161,7 +161,7 @@ describe('push-notifications-apn', () => {
 
   describe('send push notifications successfully (no payload)', () => {
     before(() => {
-      sendMethod = sinon.stub(apn.Provider.prototype, 'send', (message, _regIds) => {
+      sendMethod = sinon.stub(apn.Provider.prototype, 'send').callsFake((message, _regIds) => {
         expect(_regIds).to.be.instanceOf(Array);
         _regIds.forEach((regId) => expect(regIds).to.include(regId));
         expect(message).to.be.instanceOf(apn.Notification);
@@ -188,7 +188,7 @@ describe('push-notifications-apn', () => {
 
   describe('send silent push notifications', () => {
     before(() => {
-      sendMethod = sinon.stub(apn.Provider.prototype, 'send', (message, _regIds) => {
+      sendMethod = sinon.stub(apn.Provider.prototype, 'send').callsFake((message, _regIds) => {
         expect(_regIds).to.be.instanceOf(Array);
         _regIds.forEach((regId) => expect(regIds).to.include(regId));
         expect(message).to.be.instanceOf(apn.Notification);
@@ -228,7 +228,7 @@ describe('push-notifications-apn', () => {
 
   describe('send notifications with mutableContent=1', () => {
     before(() => {
-      sendMethod = sinon.stub(apn.Provider.prototype, 'send', (message, _regIds) => {
+      sendMethod = sinon.stub(apn.Provider.prototype, 'send').callsFake((message, _regIds) => {
         expect(_regIds).to.be.instanceOf(Array);
         _regIds.forEach((regId) => expect(regIds).to.include(regId));
         expect(message).to.be.instanceOf(apn.Notification);
@@ -254,7 +254,7 @@ describe('push-notifications-apn', () => {
 
   describe('send notifications with rawPayload', () => {
     before(() => {
-      sendMethod = sinon.stub(apn.Provider.prototype, 'send', (message, _regIds) => {
+      sendMethod = sinon.stub(apn.Provider.prototype, 'send').callsFake((message, _regIds) => {
         expect(_regIds).to.be.instanceOf(Array);
         _regIds.forEach((regId) => expect(regIds).to.include(regId));
 
@@ -305,7 +305,7 @@ describe('push-notifications-apn', () => {
 
   describe('send notifications with pushType property', () => {
     before(() => {
-      sendMethod = sinon.stub(apn.Provider.prototype, 'send', (message, _regIds) => {
+      sendMethod = sinon.stub(apn.Provider.prototype, 'send').callsFake((message, _regIds) => {
         expect(_regIds).to.be.instanceOf(Array);
         _regIds.forEach((regId) => expect(regIds).to.include(regId));
         expect(message).to.be.instanceOf(apn.Notification);
@@ -331,7 +331,7 @@ describe('push-notifications-apn', () => {
 
   describe('send push notifications with normal priority', () => {
     before(() => {
-      sendMethod = sinon.stub(apn.Provider.prototype, 'send', (message, _regIds) => {
+      sendMethod = sinon.stub(apn.Provider.prototype, 'send').callsFake((message, _regIds) => {
         expect(_regIds).to.be.instanceOf(Array);
         _regIds.forEach((regId) => expect(regIds).to.include(regId));
         expect(message).to.be.instanceOf(apn.Notification);
@@ -357,7 +357,7 @@ describe('push-notifications-apn', () => {
       const expiry = 104;
 
       before(() => {
-        sendMethod = sinon.stub(apn.Provider.prototype, 'send', (message, _regIds) => {
+        sendMethod = sinon.stub(apn.Provider.prototype, 'send').callsFake((message, _regIds) => {
           expect(_regIds).to.be.instanceOf(Array);
           _regIds.forEach((regId) => expect(regIds).to.include(regId));
           expect(message).to.be.instanceOf(apn.Notification);
@@ -382,7 +382,7 @@ describe('push-notifications-apn', () => {
       const expiry = 0;
 
       before(() => {
-        sendMethod = sinon.stub(apn.Provider.prototype, 'send', (message, _regIds) => {
+        sendMethod = sinon.stub(apn.Provider.prototype, 'send').callsFake((message, _regIds) => {
           expect(_regIds).to.be.instanceOf(Array);
           _regIds.forEach((regId) => expect(regIds).to.include(regId));
           expect(message).to.be.instanceOf(apn.Notification);
@@ -413,7 +413,7 @@ describe('push-notifications-apn', () => {
 
         clock = sinon.useFakeTimers(now);
 
-        sendMethod = sinon.stub(apn.Provider.prototype, 'send', (message, _regIds) => {
+        sendMethod = sinon.stub(apn.Provider.prototype, 'send').callsFake((message, _regIds) => {
           expect(_regIds).to.be.instanceOf(Array);
           _regIds.forEach((regId) => expect(regIds).to.include(regId));
           expect(message).to.be.instanceOf(apn.Notification);
@@ -444,7 +444,7 @@ describe('push-notifications-apn', () => {
 
         clock = sinon.useFakeTimers(now);
 
-        sendMethod = sinon.stub(apn.Provider.prototype, 'send', (message, _regIds) => {
+        sendMethod = sinon.stub(apn.Provider.prototype, 'send').callsFake((message, _regIds) => {
           expect(_regIds).to.be.instanceOf(Array);
           _regIds.forEach((regId) => expect(regIds).to.include(regId));
           expect(message).to.be.instanceOf(apn.Notification);
@@ -469,7 +469,7 @@ describe('push-notifications-apn', () => {
   describe('parse title-loc-args and loc-args', () => {
     describe('when valid string args are passed in alert object', () => {
       before(() => {
-        sendMethod = sinon.stub(apn.Provider.prototype, 'send', (message, _regIds) => {
+        sendMethod = sinon.stub(apn.Provider.prototype, 'send').callsFake((message, _regIds) => {
           expect(_regIds).to.be.instanceOf(Array);
           _regIds.forEach((regId) => expect(regIds).to.include(regId));
           expect(message).to.be.instanceOf(apn.Notification);
@@ -499,7 +499,7 @@ describe('push-notifications-apn', () => {
 
     describe('when valid string args are passed in top-level data', () => {
       before(() => {
-        sendMethod = sinon.stub(apn.Provider.prototype, 'send', (message, _regIds) => {
+        sendMethod = sinon.stub(apn.Provider.prototype, 'send').callsFake((message, _regIds) => {
           expect(_regIds).to.be.instanceOf(Array);
           _regIds.forEach((regId) => expect(regIds).to.include(regId));
           expect(message).to.be.instanceOf(apn.Notification);
@@ -527,7 +527,7 @@ describe('push-notifications-apn', () => {
 
     describe("when args can't be parsed to JSON", () => {
       before(() => {
-        sendMethod = sinon.stub(apn.Provider.prototype, 'send', (message, _regIds) => {
+        sendMethod = sinon.stub(apn.Provider.prototype, 'send').callsFake((message, _regIds) => {
           expect(_regIds).to.be.instanceOf(Array);
           _regIds.forEach((regId) => expect(regIds).to.include(regId));
           expect(message).to.be.instanceOf(apn.Notification);

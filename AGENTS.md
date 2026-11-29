@@ -4,11 +4,10 @@ Node.js library that sends push notifications through FCM, APNs, Web Push, WNS a
 
 ## Commands
 
-- `npm test`: mocha with `@babel/register`
+- `npm test`: mocha, tests run as native ES modules
 - `npm run lint`: ESLint and `prettier --check .`
 - `npm run lint:fix`: fix ESLint and Prettier issues
 - `npm run format`: Prettier
-- `npm run build`: Babel `src/` to `lib/`
 
 Run tests and lint before finishing a change.
 
@@ -19,12 +18,11 @@ Run tests and lint before finishing a change.
 - `src/utils/tools.js`: builds the APNs notification and the FCM Android message from `data`.
 - `src/utils/fcmMessage.js`: assembles the FCM message (`data`, `android`, `apns`).
 - `src/constants.js`: method names and default settings.
-- `lib/`: build output, gitignored. `index.js` requires `lib/`, so build before testing the package entry point.
-- `test/`: mocha tests. Senders are tested by stubbing the provider library with sinon.
+- `test/`: mocha tests, ES modules (`test/package.json` sets `"type": "module"`). Senders are tested by stubbing the provider library with sinon.
 
 ## Conventions
 
-- CommonJS in `src/`. Code is Prettier formatted (see `.prettierrc`).
+- CommonJS in `src/`, published without a build step. Every file starts with `'use strict'`. Code is Prettier formatted (see `.prettierrc`).
 - Per-device failures go in `message[]`. Only service-level failures reject.
 - When adding a `data` field: update the builder in `src/utils/tools.js`, add a test, and add it to `docs/payload.md`.
 - Keep the results format stable. Changing it is a breaking change.

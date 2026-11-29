@@ -1,3 +1,5 @@
+'use strict';
+
 const wns = require('wns');
 const { WNS_METHOD } = require('./constants');
 

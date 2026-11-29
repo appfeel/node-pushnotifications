@@ -35,7 +35,7 @@ let sendMethod;
 
 function sendOkMethod() {
   // Don't use arrow function because we use this!!
-  return sinon.stub(adm.Sender.prototype, 'send', function sedADM(message, regId, cb) {
+  return sinon.stub(adm.Sender.prototype, 'send').callsFake(function sedADM(message, regId, cb) {
     expect(this.options).to.be.an('object').includes.keys(['client_id', 'client_secret']);
     expect(this.options.client_id).to.equal(admOpts.adm.client_id);
     expect(this.options.client_secret).to.equal(admOpts.adm.client_secret);
@@ -50,7 +50,7 @@ function sendOkMethod() {
 }
 
 function sendFailureMethod() {
-  return sinon.stub(adm.Sender.prototype, 'send', (message, regId, cb) => {
+  return sinon.stub(adm.Sender.prototype, 'send').callsFake((message, regId, cb) => {
     cb(null, {
       error: fErr.message,
     });
@@ -58,13 +58,13 @@ function sendFailureMethod() {
 }
 
 function sendErrorMethod() {
-  return sinon.stub(adm.Sender.prototype, 'send', (message, regId, cb) => {
+  return sinon.stub(adm.Sender.prototype, 'send').callsFake((message, regId, cb) => {
     cb(fErr);
   });
 }
 
 function sendThrowExceptionMethod() {
-  return sinon.stub(adm.Sender.prototype, 'send', () => {
+  return sinon.stub(adm.Sender.prototype, 'send').callsFake(() => {
     throw fErr;
   });
 }

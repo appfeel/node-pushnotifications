@@ -94,7 +94,7 @@ let i = 0;
 
 function sendOkMethod() {
   wnsMethods.forEach((wnsMethod) => {
-    sendWNS[wnsMethod] = sinon.stub(wns, wnsMethod, (channel, message, options, cb) => {
+    sendWNS[wnsMethod] = sinon.stub(wns, wnsMethod).callsFake((channel, message, options, cb) => {
       expect(options)
         .to.be.an('object')
         .includes.keys(['client_id', 'client_secret', 'accessToken']);
@@ -117,7 +117,7 @@ function sendOkMethod() {
 
 function sendFailureMethod() {
   wnsMethods.forEach((wnsMethod) => {
-    sendWNS[wnsMethod] = sinon.stub(wns, wnsMethod, (channel, message, options, cb) => {
+    sendWNS[wnsMethod] = sinon.stub(wns, wnsMethod).callsFake((channel, message, options, cb) => {
       expect(options.accessToken).to.equal(`${i}`);
       i += 1;
       cb(null, {
@@ -131,7 +131,7 @@ function sendFailureMethod() {
 
 function sendThrowExceptionMethod() {
   wnsMethods.forEach((wnsMethod) => {
-    sendWNS[wnsMethod] = sinon.stub(wns, wnsMethod, () => {
+    sendWNS[wnsMethod] = sinon.stub(wns, wnsMethod).callsFake(() => {
       throw fErr;
     });
   });
@@ -224,7 +224,7 @@ describe('push-notifications-wns-access-token', () => {
     it('settles and uses the refreshed token from the error', () => {
       // Same as wns on request errors and non-2xx responses: callback(err), no response
       const tokens = [];
-      stub = sinon.stub(wns, 'sendTileSquareBlock', (channel, message, options, cb) => {
+      stub = sinon.stub(wns, 'sendTileSquareBlock').callsFake((channel, message, options, cb) => {
         tokens.push(options.accessToken);
         const err = new Error('Channel expired');
         err.newAccessToken = 'refreshed';
@@ -243,7 +243,7 @@ describe('push-notifications-wns-access-token', () => {
 
     it('keeps the current token when wns issues no new one', () => {
       const tokens = [];
-      stub = sinon.stub(wns, 'sendTileSquareBlock', (channel, message, options, cb) => {
+      stub = sinon.stub(wns, 'sendTileSquareBlock').callsFake((channel, message, options, cb) => {
         tokens.push(options.accessToken);
         process.nextTick(() => cb(null, {}));
       });

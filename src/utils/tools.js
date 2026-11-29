@@ -1,3 +1,5 @@
+'use strict';
+
 const { Notification: ApnsMessage } = require('@parse/node-apn');
 
 const { DEFAULT_TTL, GCM_MAX_TTL } = require('../constants');

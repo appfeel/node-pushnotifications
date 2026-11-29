@@ -36,7 +36,7 @@ describe('push-notifications: call with registration ids for android, ios, windo
     pn = new PN({});
     const sendApnFunctionName = pn.apn.sendAPN.bind(pn.apn).name;
 
-    sendWith = sinon.stub(PN.prototype, 'sendWith', (method, _regIds, _data, cb) => {
+    sendWith = sinon.stub(PN.prototype, 'sendWith').callsFake((method, _regIds, _data, cb) => {
       const result = {
         method: method.name,
         success: 1,
@@ -168,7 +168,7 @@ describe('push-notifications: error while sending push notifications', () => {
   let sendWith;
   beforeEach(() => {
     pn = new PN();
-    sendWith = sinon.stub(PN.prototype, 'sendWith', () => {
+    sendWith = sinon.stub(PN.prototype, 'sendWith').callsFake(() => {
       throw fErr;
     });
   });

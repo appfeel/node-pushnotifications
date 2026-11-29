@@ -1,3 +1,5 @@
+'use strict';
+
 const { buildAndroidMessage, buildApnsMessage } = require('./tools');
 
 class FcmMessage {

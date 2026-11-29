@@ -1,3 +1,5 @@
+'use strict';
+
 const sendFCM = require('./sendFCM');
 const APN = require('./sendAPN');
 const sendADM = require('./sendADM');
