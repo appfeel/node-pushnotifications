@@ -88,7 +88,7 @@ let sendMethod;
 
 function sendOkMethod() {
   wnsSendTileMethods.forEach((wnsMethod) => {
-    sendWNS[wnsMethod] = sinon.stub(wns, wnsMethod, (channel, message, options, cb) => {
+    sendWNS[wnsMethod] = sinon.stub(wns, wnsMethod).callsFake((channel, message, options, cb) => {
       expect(channel).to.be.a('string');
       expect(regIds).to.include(channel);
       expect(message).to.be.an('object');
@@ -103,7 +103,7 @@ function sendOkMethod() {
 
 function sendFailureMethod() {
   wnsSendTileMethods.forEach((wnsMethod) => {
-    sendWNS[wnsMethod] = sinon.stub(wns, wnsMethod, (channel, message, options, cb) => {
+    sendWNS[wnsMethod] = sinon.stub(wns, wnsMethod).callsFake((channel, message, options, cb) => {
       cb(null, {
         innerError: fErr.message,
       });
@@ -114,7 +114,7 @@ function sendFailureMethod() {
 
 function sendErrorMethod() {
   wnsSendTileMethods.forEach((wnsMethod) => {
-    sendWNS[wnsMethod] = sinon.stub(wns, wnsMethod, (channel, message, options, cb) => {
+    sendWNS[wnsMethod] = sinon.stub(wns, wnsMethod).callsFake((channel, message, options, cb) => {
       cb(fErr);
     });
   });
@@ -123,7 +123,7 @@ function sendErrorMethod() {
 
 function sendThrowExceptionMethod() {
   wnsSendTileMethods.forEach((wnsMethod) => {
-    sendWNS[wnsMethod] = sinon.stub(wns, wnsMethod, () => {
+    sendWNS[wnsMethod] = sinon.stub(wns, wnsMethod).callsFake(() => {
       throw fErr;
     });
   });
@@ -152,7 +152,7 @@ describe('push-notifications-wns', () => {
 
     describe('sendRaw', () => {
       before(() => {
-        sendWNS.sendRaw = sinon.stub(wns, 'sendRaw', (channel, message, options, cb) => {
+        sendWNS.sendRaw = sinon.stub(wns, 'sendRaw').callsFake((channel, message, options, cb) => {
           expect(channel).to.be.a('string');
           expect(regIds).to.include(channel);
           expect(message).to.be.a('string');
@@ -245,7 +245,7 @@ describe('push-notifications-wns', () => {
 
     it('keeps the results of each call separate', () => {
       const pending = [];
-      stub = sinon.stub(wns, 'sendTileSquareBlock', (channel, message, options, cb) => {
+      stub = sinon.stub(wns, 'sendTileSquareBlock').callsFake((channel, message, options, cb) => {
         pending.push(() => cb(null, {}));
       });
 

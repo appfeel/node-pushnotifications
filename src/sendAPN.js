@@ -1,3 +1,5 @@
+'use strict';
+
 const apn = require('@parse/node-apn');
 const { APN_METHOD } = require('./constants');
 const { buildApnsMessage } = require('./utils/tools');

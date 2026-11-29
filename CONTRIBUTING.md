@@ -12,16 +12,15 @@ npm ci
 
 ## Commands
 
-| Command              | Description                                |
-| -------------------- | ------------------------------------------ |
-| `npm test`           | Run the tests (mocha)                      |
-| `npm run test-cover` | Run the tests with a coverage report (nyc) |
-| `npm run lint`       | ESLint and Prettier check                  |
-| `npm run lint:fix`   | Fix ESLint and Prettier issues             |
-| `npm run format`     | Format with Prettier                       |
-| `npm run build`      | Compile `src/` to `lib/` with Babel        |
+| Command              | Description                               |
+| -------------------- | ----------------------------------------- |
+| `npm test`           | Run the tests (mocha)                     |
+| `npm run test-cover` | Run the tests with a coverage report (c8) |
+| `npm run lint`       | ESLint and Prettier check                 |
+| `npm run lint:fix`   | Fix ESLint and Prettier issues            |
+| `npm run format`     | Format with Prettier                      |
 
-Source lives in `src/`. `lib/` is build output: it is gitignored and is what gets published.
+Source lives in `src/` and is published as is, without a build step. Tests in `test/` are ES modules (`test/package.json` sets `"type": "module"`).
 
 ## Pull requests
 

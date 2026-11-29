@@ -52,7 +52,7 @@ const testException = testPushException(pushError.message);
 let sendMethod;
 
 function sendOkMethodAsString() {
-  return sinon.stub(webpush, 'sendNotification', (regId, message, settings) => {
+  return sinon.stub(webpush, 'sendNotification').callsFake((regId, message, settings) => {
     expect(regId).to.be.a('object');
     expect(regIds).to.include(regId);
     expect(message).to.be.a('string');
@@ -67,7 +67,7 @@ function sendOkMethodAsString() {
 }
 
 function sendOkMethodAsObject() {
-  return sinon.stub(webpush, 'sendNotification', (regId, message, settings) => {
+  return sinon.stub(webpush, 'sendNotification').callsFake((regId, message, settings) => {
     expect(regId).to.be.a('object');
     expect(regIds).to.include(regId);
     expect(message).to.be.a('string');
@@ -82,11 +82,11 @@ function sendOkMethodAsObject() {
 }
 
 function sendFailureMethod() {
-  return sinon.stub(webpush, 'sendNotification', () => Promise.reject(pushError));
+  return sinon.stub(webpush, 'sendNotification').callsFake(() => Promise.reject(pushError));
 }
 
 function sendThrowExceptionMethod() {
-  return sinon.stub(webpush, 'sendNotification', () => {
+  return sinon.stub(webpush, 'sendNotification').callsFake(() => {
     throw pushError;
   });
 }

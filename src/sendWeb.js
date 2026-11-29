@@ -1,3 +1,5 @@
+'use strict';
+
 const webPush = require('web-push');
 const { WEB_METHOD } = require('./constants');
 

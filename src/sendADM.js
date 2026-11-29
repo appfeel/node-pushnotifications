@@ -1,3 +1,5 @@
+'use strict';
+
 const adm = require('node-adm');
 const { ADM_METHOD } = require('./constants');
 

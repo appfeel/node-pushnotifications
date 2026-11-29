@@ -1,18 +1,15 @@
-import path from 'path';
+import { readFileSync } from 'node:fs';
 import * as chai from 'chai';
 import dirtyChai from 'dirty-chai';
 import sinonChai from 'sinon-chai';
 import { spy } from 'sinon';
 import PN from '../../src/index.js';
-import {
-  UNKNOWN_METHOD,
-  WEB_METHOD,
-  WNS_METHOD,
-  ADM_METHOD,
-  FCM_METHOD,
-  APN_METHOD,
-} from '../../src/constants';
+import constants from '../../src/constants.js';
 
+const { UNKNOWN_METHOD, WEB_METHOD, WNS_METHOD, ADM_METHOD, FCM_METHOD, APN_METHOD } = constants;
+const serviceAccountKey = JSON.parse(
+  readFileSync(new URL('../send/FCM-service-account-key.json', import.meta.url))
+);
 const { expect } = chai;
 chai.use(dirtyChai);
 chai.use(sinonChai);
@@ -46,7 +43,7 @@ describe('push-notifications: instantiation and class properties', () => {
     const settings = {
       fcm: {
         name: 'testAppName',
-        serviceAccountKey: require(path.resolve('test/send/FCM-service-account-key.json')),
+        serviceAccountKey,
       },
       apn: {
         token: {
@@ -233,7 +230,7 @@ describe('push-notifications: instantiation and class properties', () => {
       const settings = {
         fcm: {
           name: 'testAppName',
-          serviceAccountKey: require(path.resolve('test/send/FCM-service-account-key.json')),
+          serviceAccountKey,
         },
       };
       const pn = new PN(settings);

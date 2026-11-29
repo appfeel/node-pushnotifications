@@ -1,3 +1,5 @@
+'use strict';
+
 const firebaseAdmin = require('firebase-admin');
 
 const { FCM_METHOD } = require('./constants');

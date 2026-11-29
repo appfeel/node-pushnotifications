@@ -8,7 +8,7 @@ import promise from 'eslint-plugin-promise';
 import prettierConfig from 'eslint-config-prettier/flat';
 
 export default defineConfig([
-  globalIgnores(['lib/', 'coverage/', '.nyc_output/']),
+  globalIgnores(['coverage/']),
 
   {
     linterOptions: {
@@ -27,33 +27,33 @@ export default defineConfig([
       'no-var': 'error',
       'object-shorthand': 'error',
       'import-x/no-unresolved': ['error', { commonjs: true }],
-      'import-x/no-extraneous-dependencies': 'error',
+      // Always check against the root package.json (test/ has its own for "type": "module")
+      'import-x/no-extraneous-dependencies': ['error', { packageDir: import.meta.dirname }],
     },
   },
 
-  // Library code (CommonJS, compiled to lib/ by Babel)
+  // Library code (CommonJS, published as is)
   {
     files: ['src/**/*.js', 'index.js'],
     extends: [n.configs['flat/recommended-script'], promise.configs['flat/recommended']],
     rules: {
       'import-x/no-extraneous-dependencies': [
         'error',
-        { devDependencies: false, optionalDependencies: false },
+        { devDependencies: false, optionalDependencies: false, packageDir: import.meta.dirname },
       ],
       // The public API supports both callbacks and promises on purpose
       'promise/no-callback-in-promise': 'off',
     },
   },
   {
-    // Points at the Babel output in lib/, which may not be built yet
-    files: ['index.js'],
+    // Babel used to add this when building lib/; keep the same runtime semantics
+    files: ['src/**/*.js'],
     rules: {
-      'import-x/no-unresolved': 'off',
-      'n/no-missing-require': 'off',
+      strict: ['error', 'global'],
     },
   },
 
-  // Tests (ES modules transpiled by @babel/register, run with mocha)
+  // Tests (native ES modules via test/package.json, run with mocha)
   {
     files: ['test/**/*.js'],
     extends: [mocha.configs.recommended],

@@ -1,5 +1,3 @@
 coverage/
-lib/
 node_modules/
 .vscode/
-.nyc_output

@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import sinon from 'sinon';
 import { Messaging as fbMessaging } from 'firebase-admin/messaging';
-import * as firebaseAdmin from 'firebase-admin';
+import firebaseAdmin from 'firebase-admin';
 import PN from '../../src/index.js';
 import { testPushSuccess } from '../util.js';
 
@@ -46,10 +46,9 @@ const testSuccess = testPushSuccess(method, regIds);
 let sendMethod;
 
 function sendOkMethod() {
-  return sinon.stub(
-    fbMessaging.prototype,
-    'sendEachForMulticast',
-    function sendFCM(firebaseMessage) {
+  return sinon
+    .stub(fbMessaging.prototype, 'sendEachForMulticast')
+    .callsFake(function sendFCM(firebaseMessage) {
       const { custom, analyticsLabel, android_channel_id, ...notificationData } = message;
 
       expect(firebaseMessage.tokens).to.deep.equal(regIds);
@@ -94,8 +93,7 @@ function sendOkMethod() {
         failureCount: 0,
         responses: [{ error: null }],
       });
-    }
-  );
+    });
 }
 
 describe('push-notifications-fcm', () => {
@@ -121,7 +119,7 @@ describe('push-notifications-fcm', () => {
     });
 
     before(() => {
-      sendMethod = sinon.stub(fbMessaging.prototype, 'sendEachForMulticast', () =>
+      sendMethod = sinon.stub(fbMessaging.prototype, 'sendEachForMulticast').callsFake(() =>
         Promise.resolve({
           successCount: 0,
           failureCount: 1,
@@ -150,7 +148,7 @@ describe('push-notifications-fcm', () => {
     const messageId = 'projects/test/messages/1';
 
     before(() => {
-      sendMethod = sinon.stub(fbMessaging.prototype, 'sendEachForMulticast', () =>
+      sendMethod = sinon.stub(fbMessaging.prototype, 'sendEachForMulticast').callsFake(() =>
         Promise.resolve({
           successCount: 1,
           failureCount: 0,
@@ -174,9 +172,9 @@ describe('push-notifications-fcm', () => {
     const transportError = new Error('FCM transport failed');
 
     before(() => {
-      sendMethod = sinon.stub(fbMessaging.prototype, 'sendEachForMulticast', () =>
-        Promise.reject(transportError)
-      );
+      sendMethod = sinon
+        .stub(fbMessaging.prototype, 'sendEachForMulticast')
+        .callsFake(() => Promise.reject(transportError));
     });
 
     after(() => {
@@ -211,15 +209,17 @@ describe('push-notifications-fcm', () => {
     const chunkError = new Error('second chunk failed');
 
     before(() => {
-      sendMethod = sinon.stub(fbMessaging.prototype, 'sendEachForMulticast', ({ tokens }) =>
-        tokens.length === 1
-          ? Promise.reject(chunkError)
-          : Promise.resolve({
-              successCount: tokens.length,
-              failureCount: 0,
-              responses: tokens.map(() => ({ success: true })),
-            })
-      );
+      sendMethod = sinon
+        .stub(fbMessaging.prototype, 'sendEachForMulticast')
+        .callsFake(({ tokens }) =>
+          tokens.length === 1
+            ? Promise.reject(chunkError)
+            : Promise.resolve({
+                successCount: tokens.length,
+                failureCount: 0,
+                responses: tokens.map(() => ({ success: true })),
+              })
+        );
     });
 
     after(() => {
@@ -241,13 +241,15 @@ describe('push-notifications-fcm', () => {
     const manyRegIds = Array.from({ length: 501 }, (_, i) => `${regIds[0]}-${i}`);
 
     before(() => {
-      sendMethod = sinon.stub(fbMessaging.prototype, 'sendEachForMulticast', ({ tokens }) =>
-        Promise.resolve({
-          successCount: tokens.length,
-          failureCount: 0,
-          responses: tokens.map((_, i) => ({ success: true, messageId: `m${i}` })),
-        })
-      );
+      sendMethod = sinon
+        .stub(fbMessaging.prototype, 'sendEachForMulticast')
+        .callsFake(({ tokens }) =>
+          Promise.resolve({
+            successCount: tokens.length,
+            failureCount: 0,
+            responses: tokens.map((_, i) => ({ success: true, messageId: `m${i}` })),
+          })
+        );
     });
 
     after(() => {
@@ -268,9 +270,9 @@ describe('push-notifications-fcm', () => {
 
   describe('empty FCM response', () => {
     before(() => {
-      sendMethod = sinon.stub(fbMessaging.prototype, 'sendEachForMulticast', () =>
-        Promise.resolve(undefined)
-      );
+      sendMethod = sinon
+        .stub(fbMessaging.prototype, 'sendEachForMulticast')
+        .callsFake(() => Promise.resolve(undefined));
     });
 
     after(() => {
@@ -291,9 +293,9 @@ describe('push-notifications-fcm', () => {
 
   describe('response without per-recipient results', () => {
     before(() => {
-      sendMethod = sinon.stub(fbMessaging.prototype, 'sendEachForMulticast', () =>
-        Promise.resolve({ successCount: 1, failureCount: 0 })
-      );
+      sendMethod = sinon
+        .stub(fbMessaging.prototype, 'sendEachForMulticast')
+        .callsFake(() => Promise.resolve({ successCount: 1, failureCount: 0 }));
     });
 
     after(() => {

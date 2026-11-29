@@ -18,8 +18,6 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - name: Install dependencies
         run: npm ci
-      - name: Build
-        run: npm run build
       - name: Lint
         run: npm run lint
       - name: Test
@@ -36,7 +34,7 @@ jobs:
             const PN = require('node-pushnotifications');
             assert.strictEqual(typeof PN, 'function');
             for (const key of ['FCM', 'APN', 'WEB', 'WNS', 'ADM']) assert.ok(PN[key], key);
-            require('node-pushnotifications/lib/constants');
+            require('node-pushnotifications/src/constants');
             new PN({}).send(['unknown-id']).then((results) => {
               assert.strictEqual(results[0].method, 'unknown');
             });
