@@ -93,8 +93,7 @@ const buildAppOptions = (fcmSettings) => {
   });
   // firebase-admin only detects the project from its own credential class, so a
   // credential created by another firebase-admin copy needs the ID passed explicitly
-  const projectId =
-    opts.projectId ?? credential.projectId ?? fcmSettings.serviceAccountKey?.project_id;
+  const projectId = opts.projectId ?? credential.projectId;
   if (projectId !== undefined) {
     opts.projectId = projectId;
   }
