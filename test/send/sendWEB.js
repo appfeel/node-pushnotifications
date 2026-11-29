@@ -175,7 +175,7 @@ describe('push-notifications-web', () => {
 });
 
 describe('webPushClient', () => {
-  // A valid VAPID key pair, generated for tests only
+  // A valid VAPID key pair (the example pair from the web-push docs)
   const webPushVapidDetails = {
     subject: 'mailto:test@example.com',
     publicKey:
