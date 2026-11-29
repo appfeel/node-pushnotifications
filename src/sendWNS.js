@@ -23,9 +23,37 @@ function processResponse(resumed, err, response, regId) {
   });
 }
 
-const sendWNS = (_regIds, _data, settings) => {
+// Settles with what wns called back with. Rejects only when wns throws, which
+// fails the whole send instead of one destination.
+const callWns = (method, regId, data, opts) =>
+  new Promise((resolve) => {
+    wns[method](regId, data, opts, (err, response) => resolve({ err, response }));
+  });
+
+// One at a time: each request uses the access token the previous one returned
+const sendWithAccessToken = async (regIds, method, data, opts, resumed) => {
+  let { accessToken } = opts;
+  let thrown;
+  for (const regId of regIds) {
+    let result;
+    try {
+      result = await callWns(method, regId, data, { ...opts, accessToken });
+    } catch (err) {
+      // Keep sending to the rest, then reject with the first error
+      thrown ??= err;
+      continue;
+    }
+    const { err, response } = result;
+    processResponse(resumed, err, response, regId);
+    // On failure wns attaches newAccessToken to the error instead of a response.
+    // Keep the current token when no refreshed one was issued.
+    accessToken = (response ?? err)?.newAccessToken ?? accessToken;
+  }
+  if (thrown) throw thrown;
+};
+
+const sendWNS = async (regIds, _data, settings) => {
   // Per-call state, so concurrent sendWNS calls don't mix their results
-  let sendPromises;
   const resumed = {
     method: WNS_METHOD,
     success: 0,
@@ -33,38 +61,6 @@ const sendWNS = (_regIds, _data, settings) => {
     message: [],
   };
 
-  function sendNotifications(regIds, notificationMethod, data, opts, onFinish) {
-    const regId = regIds.shift();
-    if (regId) {
-      try {
-        wns[notificationMethod](regId, data, opts, (err, response) => {
-          // TODO: replace this callback recursion with a promisified wns client
-          // eslint-disable-next-line promise/no-promise-in-callback
-          sendPromises.push(Promise.resolve());
-          processResponse(resumed, err, response, regId);
-          // On failure wns attaches newAccessToken to the error instead of a response.
-          // Keep the current token when no refreshed one was issued.
-          const newAccessToken = (response ?? err)?.newAccessToken;
-          sendNotifications(
-            regIds,
-            notificationMethod,
-            data,
-            { ...opts, accessToken: newAccessToken ?? opts.accessToken },
-            onFinish
-          );
-        });
-      } catch (err) {
-        sendPromises.push(Promise.reject(err));
-        sendNotifications(regIds, notificationMethod, data, opts, onFinish);
-      }
-    } else {
-      // onFinish settles the outer promise for both outcomes
-      // eslint-disable-next-line promise/catch-or-return
-      Promise.all(sendPromises).then(() => onFinish(), onFinish);
-    }
-  }
-
-  const promises = [];
   const opts = { ...settings.wns };
   const { notificationMethod } = opts;
   const data = notificationMethod === 'sendRaw' ? JSON.stringify(_data) : { ..._data };
@@ -79,29 +75,18 @@ const sendWNS = (_regIds, _data, settings) => {
   delete data.duration;
 
   if (opts.accessToken) {
-    sendPromises = [];
-    const regIds = [..._regIds];
-    promises.push(
-      new Promise((resolve, reject) => {
-        sendNotifications(regIds, notificationMethod, data, opts, (err) =>
-          err ? reject(err) : resolve()
-        );
-      })
-    );
+    await sendWithAccessToken(regIds, notificationMethod, data, opts, resumed);
   } else {
-    _regIds.forEach((regId) =>
-      promises.push(
-        new Promise((resolve) => {
-          wns[notificationMethod](regId, data, opts, (err, response) => {
-            processResponse(resumed, err, response, regId);
-            resolve();
-          });
-        })
+    await Promise.all(
+      regIds.map((regId) =>
+        callWns(notificationMethod, regId, data, opts).then(({ err, response }) =>
+          processResponse(resumed, err, response, regId)
+        )
       )
     );
   }
 
-  return Promise.all(promises).then(() => resumed);
+  return resumed;
 };
 
 module.exports = sendWNS;
