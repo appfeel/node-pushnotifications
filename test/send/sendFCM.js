@@ -456,6 +456,33 @@ describe('push-notifications-fcm', () => {
       expect(getApps()).to.have.lengthOf(baseline);
     });
 
+    it('deletes the app when sendEachForMulticast throws synchronously', async () => {
+      const syncError = new Error('sync throw');
+      stub = sinon.stub(fbMessaging.prototype, 'sendEachForMulticast').throws(syncError);
+      const err = await pn.send(regIds, message).then(
+        () => expect.fail('expected rejection'),
+        (error) => error
+      );
+      expect(err).to.equal(syncError);
+      expect(getApps()).to.have.lengthOf(baseline);
+    });
+
+    it('names the app after settings.fcm.appName', async () => {
+      const appNames = [];
+      stub = sinon
+        .stub(fbMessaging.prototype, 'sendEachForMulticast')
+        .callsFake(function recordApp() {
+          appNames.push(this.app.name);
+          return Promise.resolve(okResponse);
+        });
+      await new PN({ fcm: { appName: 'my-app', credential: fakeCredential() } }).send(
+        regIds,
+        message
+      );
+      expect(appNames).to.have.lengthOf(1);
+      expect(appNames[0]).to.match(/^my-app:[0-9a-f-]{36}$/);
+    });
+
     it('uses a separate app for each concurrent send', async () => {
       const appNames = [];
       stub = sinon
