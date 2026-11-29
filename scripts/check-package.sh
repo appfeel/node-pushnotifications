@@ -33,9 +33,12 @@ node --input-type=module -e "
   assert.strictEqual(constants.FCM_METHOD, 'fcm');
 "
 
+# Check the types' package resolution in every module mode
+"$repo_dir/node_modules/.bin/attw" ./node-pushnotifications-*.tgz
+
 # Compile a TypeScript consumer against the installed package, with the
-# repo's TypeScript and with the last 5.x release
-npm install --no-save @types/node@24 typescript5@npm:typescript@5.9 > /dev/null
+# repo's TypeScript and with the oldest supported one (5.5)
+npm install --no-save @types/node@24 typescript5@npm:typescript@5.5 > /dev/null
 
 cat > esm.mts << 'EOF'
 import PushNotifications, { FCM, type Result } from 'node-pushnotifications';
@@ -45,6 +48,12 @@ const first = results[0];
 if (first?.method === 'fcm') {
   const code: string | undefined = first.message[0]?.error?.code;
 }
+// Narrowing in filter() needs inferred type predicates (TypeScript 5.5)
+const stale: unknown[] = results
+  .filter((r) => r.method === 'fcm')
+  .flatMap((r) => r.message)
+  .filter((m) => m.error?.code === 'messaging/registration-token-not-registered')
+  .map((m) => m.regId);
 EOF
 
 cat > cjs.cts << 'EOF'
@@ -63,7 +72,7 @@ for tsc in "$repo_dir/node_modules/.bin/tsc" ./node_modules/typescript5/bin/tsc;
   "$tsc" --version
   "$tsc" "${ts_flags[@]}" --module nodenext --moduleResolution nodenext esm.mts cjs.cts
 done
-# Older CommonJS projects on TypeScript 5
+# Older CommonJS projects
 ./node_modules/typescript5/bin/tsc "${ts_flags[@]}" --module commonjs --moduleResolution node10 \
   --esModuleInterop --target es2022 interop.ts
 

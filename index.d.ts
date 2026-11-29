@@ -1,10 +1,12 @@
 /// <reference types="node" />
 
+import type { IncomingHttpHeaders } from 'node:http';
 import type { Agent } from 'node:https';
 import type { AppOptions, Credential, FirebaseError, ServiceAccount } from 'firebase-admin/app';
 import type { AndroidNotification } from 'firebase-admin/messaging';
 import type {
   ApsNotificationInterruptionLevel,
+  Notification as ApnsNotification,
   NotificationPushType,
   ProviderOptions,
 } from '@parse/node-apn';
@@ -22,7 +24,14 @@ declare class PushNotifications {
    * The promise is returned even when a callback is passed, and it rejects when a whole service fails.
    */
   send(
-    destinations: PushNotifications.RegistrationId | PushNotifications.RegistrationId[],
+    destinations: PushNotifications.RegistrationId | readonly PushNotifications.RegistrationId[],
+    data: PushNotifications.Data,
+    callback?: PushNotifications.Callback
+  ): Promise<PushNotifications.Result[]>;
+  /** Web Push also takes a string, which is sent as is. */
+  send(
+    destinations:
+      PushNotifications.WebPushSubscription | readonly PushNotifications.WebPushSubscription[],
     data: PushNotifications.Data | string,
     callback?: PushNotifications.Callback
   ): Promise<PushNotifications.Result[]>;
@@ -43,18 +52,24 @@ declare namespace PushNotifications {
   interface DeviceDestination {
     id: string;
     type: typeof FCM | typeof APN | typeof WNS | typeof ADM;
+    topic?: never;
+    condition?: never;
   }
 
   /** An FCM topic. Unrelated to `data.topic`, the APNs bundle ID. */
   interface FcmTopic {
     type: typeof FCM;
     topic: string;
+    id?: never;
+    condition?: never;
   }
 
   /** An FCM condition, for example `"'news' in topics && 'sports' in topics"`. */
   interface FcmCondition {
     type: typeof FCM;
     condition: string;
+    id?: never;
+    topic?: never;
   }
 
   /** The subscription a service worker gets from `pushManager.subscribe()`. */
@@ -80,7 +95,7 @@ declare namespace PushNotifications {
     [key: string]: any;
   }
 
-  interface FcmSettings extends Pick<
+  interface FcmBaseSettings extends Pick<
     AppOptions,
     | 'httpAgent'
     | 'projectId'
@@ -91,13 +106,21 @@ declare namespace PushNotifications {
   > {
     /** Prefix for the Firebase app created for each send. */
     appName?: string;
-    /** A service account, as a path or the parsed JSON file. Use this or `credential`. */
-    serviceAccountKey?: string | ServiceAccount | ServiceAccountJson;
-    /** A `firebase-admin` credential. Takes precedence over `serviceAccountKey`. */
-    credential?: Credential;
     /** Sends data-only messages for the legacy Cordova push plugin. */
     phonegap?: boolean;
   }
+
+  /** Needs `serviceAccountKey` or `credential`. */
+  type FcmSettings = FcmBaseSettings &
+    (
+      | {
+          /** A service account, as a path or the parsed JSON file. */
+          serviceAccountKey: string | ServiceAccount | ServiceAccountJson;
+          /** A `firebase-admin` credential. Takes precedence over `serviceAccountKey`. */
+          credential?: Credential;
+        }
+      | { serviceAccountKey?: string | ServiceAccount | ServiceAccountJson; credential: Credential }
+    );
 
   /** Options for `web-push`'s `sendNotification`. */
   interface WebPushSettings {
@@ -120,8 +143,11 @@ declare namespace PushNotifications {
     headers?: Record<string, string>;
     launch?: string;
     duration?: string;
-    /** The `wns` function that sends each notification, for example `'sendToastText02'`. */
-    notificationMethod?: string;
+    /**
+     * The `wns` function that sends each notification, for example `'sendToastText02'`. Required,
+     * since passing `wns` replaces the default.
+     */
+    notificationMethod: string;
     /** Other options are passed to the `wns` function. */
     [key: string]: any;
   }
@@ -180,7 +206,8 @@ declare namespace PushNotifications {
     topic?: string;
     priority?: 'high' | 'normal';
     badge?: number;
-    sound?: string;
+    /** The object form is for critical alerts on iOS. Don't send it to FCM destinations. */
+    sound?: ApnsNotification['sound'];
     collapseKey?: string;
     contentAvailable?: boolean;
     silent?: boolean;
@@ -190,11 +217,11 @@ declare namespace PushNotifications {
     expiry?: number;
     clickAction?: string;
     locKey?: string;
-    /** A JSON string array, for example `'["Ana"]'`. */
-    locArgs?: string;
+    /** An array, or a JSON string array such as `'["Ana"]'`. */
+    locArgs?: readonly string[] | string;
     titleLocKey?: string;
-    /** A JSON string array. */
-    titleLocArgs?: string;
+    /** An array, or a JSON string array. */
+    titleLocArgs?: readonly string[] | string;
 
     // Android (FCM)
     icon?: string;
@@ -210,7 +237,7 @@ declare namespace PushNotifications {
     sticky?: boolean;
     localOnly?: boolean;
     eventTimestamp?: Date;
-    vibrateTimingsMillis?: number[];
+    vibrateTimingsMillis?: readonly number[];
     defaultVibrateTimings?: boolean;
     defaultSound?: boolean;
     lightSettings?: AndroidNotification['lightSettings'];
@@ -223,7 +250,7 @@ declare namespace PushNotifications {
     /** Used as the Android notification as is. */
     fcm_notification?: AndroidNotification;
     /** Leaves that part out of the FCM message. */
-    providersExclude?: Array<'apns' | 'android'>;
+    providersExclude?: ReadonlyArray<'apns' | 'android'>;
 
     // iOS
     /** Replaces `title` and `body`. */
@@ -235,13 +262,13 @@ declare namespace PushNotifications {
     interruptionLevel?: ApsNotificationInterruptionLevel;
     launchImage?: string;
     action?: string;
-    urlArgs?: string[];
+    urlArgs?: readonly string[];
     mdm?: string | Record<string, any>;
     truncateAtWordEnd?: boolean;
     encoding?: string;
     retries?: number;
     /** Another name for `locArgs`. */
-    bodyLocArgs?: string;
+    bodyLocArgs?: readonly string[] | string;
     /** A complete APNs payload. Replaces everything built from the other fields. */
     rawPayload?: Record<string, any>;
 
@@ -253,17 +280,24 @@ declare namespace PushNotifications {
     // ADM
     consolidationKey?: string;
 
+    /** Removed in 7.0. Pass `{ type: 'fcm', topic }` or `{ type: 'fcm', condition }` as a destination. */
+    recipients?: never;
+
     [key: string]: any;
   }
 
   // Results
 
-  /** Rejection from `web-push`. A `statusCode` of 404 or 410 means the subscription is gone. */
+  /**
+   * Error from `web-push`. The HTTP fields are set when the push service answered with an error
+   * status: 404 or 410 means the subscription is gone. Invalid options and network errors are
+   * plain errors without them.
+   */
   interface WebPushError extends Error {
-    statusCode: number;
-    headers: Record<string, string>;
-    body: string;
-    endpoint: string;
+    statusCode?: number;
+    headers?: IncomingHttpHeaders;
+    body?: string;
+    endpoint?: string;
   }
 
   interface FcmMessage {

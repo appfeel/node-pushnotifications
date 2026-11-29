@@ -46,7 +46,7 @@ npm install node-pushnotifications
 
 Node.js 24 or later is required. The package is CommonJS, and it works with both `require` and `import`.
 
-TypeScript types ship with the package. If you have `@types/node-pushnotifications` installed, remove it.
+TypeScript types ship with the package and need TypeScript 5.5 or later and `@types/node`. If you have `@types/node-pushnotifications` installed, remove it. Annotate payloads as `PushNotifications.Data` so that fields like `priority: 'normal'` keep their literal types.
 
 ## Quick start
 

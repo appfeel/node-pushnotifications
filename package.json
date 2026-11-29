@@ -61,6 +61,7 @@
     "wns": "0.5.4"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
     "@eslint/js": "10.0.1",
     "@types/node": "24.19.4",
     "c8": "12.0.0",
@@ -72,6 +73,7 @@
     "eslint-plugin-mocha": "12.0.2",
     "eslint-plugin-n": "18.5.0",
     "eslint-plugin-promise": "7.3.0",
+    "expect-type": "1.4.0",
     "globals": "17.14.0",
     "mocha": "12.0.3",
     "open-cli": "9.0.0",
