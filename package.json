@@ -1,7 +1,7 @@
 {
   "name": "node-pushnotifications",
   "description": "Push notifications for Node.js. One API for FCM, APNs, Web Push, WNS and ADM.",
-  "version": "6.0.4",
+  "version": "7.0.0",
   "author": {
     "name": "AppFeel",
     "email": "info@appfeel.com"
