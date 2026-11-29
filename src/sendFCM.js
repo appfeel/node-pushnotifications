@@ -6,13 +6,21 @@ const { getMessaging } = require('firebase-admin/messaging');
 
 const { FCM_METHOD } = require('./constants');
 const FcmMessage = require('./utils/fcmMessage');
-const { containsValidRecipients } = require('./utils/tools');
 
 // https://firebase.google.com/docs/cloud-messaging/send/admin-sdk?hl=en#send-a-batch-of-messages
 const FCM_BATCH_SIZE = 500;
 
-const getRecipientList = (obj) =>
-  obj.tokens ?? [obj.token, obj.condition, obj.topic].filter(Boolean);
+// The FCM target for a destination: a device token, or a { type: 'fcm' } topic or condition.
+// Only the target keys are passed on, so other fields of the caller's object never reach FCM.
+const toTarget = (destination) => {
+  if (typeof destination !== 'object' || destination === null) {
+    return { token: destination };
+  }
+  const target = {};
+  if ('topic' in destination) target.topic = destination.topic;
+  if ('condition' in destination) target.condition = destination.condition;
+  return target;
+};
 
 // Firebase AppOptions passed through from settings.fcm when set
 const APP_OPTIONS = [
@@ -24,21 +32,20 @@ const APP_OPTIONS = [
   'databaseAuthVariableOverride',
 ];
 
-const sendChunk = (firebaseApp, { recipients, firebaseMessage }) =>
+const sendChunk = (firebaseApp, { destinations, messages }) =>
   getMessaging(firebaseApp)
-    .sendEachForMulticast(firebaseMessage)
+    .sendEach(messages)
     .then((response) => {
       if (!response) {
         throw new Error('FCM returned an empty response');
       }
-      const recipientList = getRecipientList(recipients);
       if (response.responses !== undefined) {
         return {
           method: FCM_METHOD,
           success: response.successCount,
           failure: response.failureCount,
           message: response.responses.map((value, index) => {
-            const regToken = recipientList[index];
+            const destination = destinations[index];
             const errorMsg = value.error ? value.error.message || value.error : null;
             let error = null;
             if (value.error) {
@@ -46,8 +53,8 @@ const sendChunk = (firebaseApp, { recipients, firebaseMessage }) =>
             }
             return {
               messageId: value.messageId,
-              originalRegId: regToken,
-              regId: regToken,
+              originalRegId: destination,
+              regId: destination,
               error,
               errorMsg,
             };
@@ -57,8 +64,8 @@ const sendChunk = (firebaseApp, { recipients, firebaseMessage }) =>
       return {
         method: FCM_METHOD,
         success: 0,
-        failure: recipientList.length,
-        message: recipientList.map((value) => ({
+        failure: destinations.length,
+        message: destinations.map((value) => ({
           originalRegId: value,
           regId: value,
           error: new Error('unknown'),
@@ -67,18 +74,16 @@ const sendChunk = (firebaseApp, { recipients, firebaseMessage }) =>
       };
     });
 
-// Build every chunk's message before creating the Firebase app, so a payload
-// that fails to build can't leave an app behind
-const buildChunks = (regIds, data) => {
-  if (containsValidRecipients(data)) {
-    if (data.recipients.to) {
-      Object.assign(data.recipients, { topic: data.recipients.to });
-    }
-    return [data.recipients];
-  }
+// Build every message before creating the Firebase app, so a payload that
+// fails to build can't leave an app behind
+const buildChunks = (destinations, fcmMessage) => {
   const chunks = [];
-  for (let start = 0; start === 0 || start < regIds.length; start += FCM_BATCH_SIZE) {
-    chunks.push({ tokens: regIds.slice(start, start + FCM_BATCH_SIZE) });
+  for (let start = 0; start < destinations.length; start += FCM_BATCH_SIZE) {
+    const chunk = destinations.slice(start, start + FCM_BATCH_SIZE);
+    chunks.push({
+      destinations: chunk,
+      messages: chunk.map((destination) => fcmMessage.buildWithRecipients(toTarget(destination))),
+    });
   }
   return chunks;
 };
@@ -138,10 +143,7 @@ const sendChunks = async (firebaseApp, chunks) => {
 
 const sendFCM = (regIds, data, settings) => {
   const fcmMessage = FcmMessage.build(data, settings.fcm);
-  const chunks = buildChunks(regIds, data).map((recipients) => ({
-    recipients,
-    firebaseMessage: fcmMessage.buildWithRecipients(recipients),
-  }));
+  const chunks = buildChunks(regIds, fcmMessage);
 
   // A new app per call, as before: concurrent sends never share or reuse an app.
   // The unique name avoids clashes in firebase-admin's app registry.

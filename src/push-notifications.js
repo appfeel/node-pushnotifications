@@ -16,6 +16,8 @@ const {
   APN_METHOD,
 } = require('./constants');
 
+const isObject = (value) => typeof value === 'object' && value !== null;
+
 class PN {
   constructor(options) {
     this.setOptions(options);
@@ -45,6 +47,24 @@ class PN {
   }
 
   getPushMethodByRegId(regId) {
+    // FCM topic or condition: { type: 'fcm', topic } or { type: 'fcm', condition }.
+    // Objects with an endpoint are Web Push subscriptions, even with extra fields.
+    if (
+      isObject(regId) &&
+      !('id' in regId) &&
+      !('endpoint' in regId) &&
+      ('topic' in regId || 'condition' in regId)
+    ) {
+      if (regId.type === FCM_METHOD) {
+        return { regId, pushMethod: FCM_METHOD };
+      }
+      return {
+        regId,
+        pushMethod: UNKNOWN_METHOD,
+        reason: "Unknown destination. For an FCM topic or condition, add type: 'fcm'",
+      };
+    }
+
     if (typeof regId === 'object' && (!regId.type || !regId.id)) {
       return { regId, pushMethod: WEB_METHOD };
     }
@@ -82,6 +102,18 @@ class PN {
   }
 
   send(_regIds, data, callback) {
+    const { recipients } = data ?? {};
+    if (isObject(recipients) && ['to', 'condition', 'topic'].some((key) => key in recipients)) {
+      const err = new Error(
+        "data.recipients was removed in 7.0. Pass { type: 'fcm', topic } or { type: 'fcm', condition } as a destination instead"
+      );
+      // Same contract as other failures: the callback runs asynchronously, send() rejects
+      return Promise.reject(err).catch((error) => {
+        callback?.(error);
+        throw error;
+      });
+    }
+
     const promises = [];
     const regIdsFCM = [];
     const regIdsAPN = [];
@@ -93,7 +125,7 @@ class PN {
 
     // Classify each pushId for corresponding device
     regIds.forEach((regIdOriginal) => {
-      const { regId, pushMethod } = this.getPushMethodByRegId(regIdOriginal);
+      const { regId, pushMethod, reason } = this.getPushMethodByRegId(regIdOriginal);
 
       if (pushMethod === WEB_METHOD) {
         regIdsWebPush.push(regId);
@@ -106,7 +138,7 @@ class PN {
       } else if (pushMethod === APN_METHOD) {
         regIdsAPN.push(regId);
       } else {
-        regIdsUnk.push(regId);
+        regIdsUnk.push({ regId, reason });
       }
     });
 
@@ -147,10 +179,10 @@ class PN {
         failure: regIdsUnk.length,
         message: [],
       };
-      regIdsUnk.forEach((regId) => {
+      regIdsUnk.forEach(({ regId, reason }) => {
         results.message.push({
           regId,
-          error: new Error('Unknown registration id'),
+          error: new Error(reason ?? 'Unknown registration id'),
         });
       });
       promises.push(Promise.resolve(results));
