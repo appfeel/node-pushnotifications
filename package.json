@@ -10,13 +10,14 @@
     "coveralls": "cat ./coverage/lcov.info | coveralls",
     "test-cover": "nyc --reporter=lcov mocha test/ -- --require @babel/register --recursive; open-cli ./coverage/lcov-report/index.html",
     "test": "mocha test/ --require @babel/register --recursive",
-    "build": "./node_modules/.bin/babel src -d lib",
+    "build": "babel src -d lib --delete-dir-on-start",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "ci": "npm run build && npm run test-cover && npm run lint",
-    "prepublishOnly": "npm run lint && npm test && npm run build",
+    "prepublishOnly": "npm run lint && npm test",
     "release": "release-it",
-    "lint:fix": "eslint . --fix && prettier --write ."
+    "lint:fix": "eslint . --fix && prettier --write .",
+    "prepack": "npm run build"
   },
   "keywords": [
     "push",
@@ -39,6 +40,10 @@
     "amazon"
   ],
   "main": "index.js",
+  "files": [
+    "index.js",
+    "lib/"
+  ],
   "bugs": {
     "url": "https://github.com/appfeel/node-pushnotifications/issues",
     "email": "info@appfeel.com"

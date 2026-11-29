@@ -24,3 +24,20 @@ jobs:
         run: npm run lint
       - name: Test
         run: npm test
+      - name: Check package
+        # Install the packed tarball into an empty project and load it like a consumer would
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          npm init -y > /dev/null
+          npm install ./node-pushnotifications-*.tgz
+          node -e "
+            const assert = require('node:assert');
+            const PN = require('node-pushnotifications');
+            assert.strictEqual(typeof PN, 'function');
+            for (const key of ['FCM', 'APN', 'WEB', 'WNS', 'ADM']) assert.ok(PN[key], key);
+            require('node-pushnotifications/lib/constants');
+            new PN({}).send(['unknown-id']).then((results) => {
+              assert.strictEqual(results[0].method, 'unknown');
+            });
+          "
