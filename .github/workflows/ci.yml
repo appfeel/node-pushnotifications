@@ -22,5 +22,7 @@ jobs:
         run: npm run lint
       - name: Test
         run: npm test
+      - name: Type check
+        run: npm run test:types
       - name: Check package
         run: npm run check:package

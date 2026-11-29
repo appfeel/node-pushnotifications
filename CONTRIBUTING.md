@@ -16,6 +16,7 @@ npm ci
 | ----------------------- | -------------------------------------------------- |
 | `npm test`              | Run the tests (mocha)                              |
 | `npm run test-cover`    | Run the tests with a coverage report (c8)          |
+| `npm run test:types`    | Type check `index.d.ts` against `test/types/`      |
 | `npm run lint`          | ESLint and Prettier check                          |
 | `npm run lint:fix`      | Fix ESLint and Prettier issues                     |
 | `npm run format`        | Format with Prettier                               |
@@ -27,8 +28,8 @@ Source lives in `src/` and is published as is, without a build step. Tests in `t
 
 1. Fork the repo and create a branch from `master`.
 2. Add tests for new behavior or bug fixes.
-3. Update `README.md` or `docs/` if you change options, payload fields or results.
-4. Make sure `npm test` and `npm run lint` pass. CI runs them on Node.js 24.0, the latest 24 and 26.
+3. Update `README.md`, `docs/` and `index.d.ts` if you change options, payload fields or results.
+4. Make sure `npm test`, `npm run test:types` and `npm run lint` pass. CI runs them on Node.js 24.0, the latest 24 and 26.
 
 ## Releases
 

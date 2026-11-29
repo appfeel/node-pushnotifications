@@ -6,22 +6,22 @@ In this document, iOS means APNs as well as the `apns` part of FCM messages.
 
 ## Common fields
 
-| Field                         | Services       | Description                                                                                                                                  |
-| ----------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`, `body`               | FCM, APNs      | The notification title and text.                                                                                                             |
-| `custom`                      | FCM, APNs, ADM | Your own key/value data. See [Custom data](#custom-data).                                                                                    |
-| `topic`                       | iOS            | Your app's bundle ID. APNs requires it.                                                                                                      |
-| `priority`                    | FCM, APNs      | Either `'high'` (the default) or `'normal'`. APNs receives 10 or 5.                                                                          |
-| `badge`                       | FCM, APNs      | The app icon badge count. On Android it is used when `notificationCount` is not set.                                                         |
-| `sound`                       | FCM, APNs      | A sound file name, or `'default'`.                                                                                                           |
-| `collapseKey`                 | FCM, APNs      | Notifications with the same key replace each other. It is sent as `collapseKey` on Android and as `apns-collapse-id` on iOS.                 |
-| `contentAvailable`            | iOS            | Set to `true` to wake the app in the background.                                                                                             |
-| `silent`                      | FCM, APNs      | Sends a background push. See [Silent notifications](#silent-notifications).                                                                  |
-| `timeToLive`                  | FCM, APNs, ADM | How long the service keeps trying to deliver, in seconds. The default is 28 days.                                                            |
-| `expiry`                      | FCM, APNs, ADM | A Unix timestamp in seconds after which the notification is dropped. It takes precedence over `timeToLive`. For FCM it is capped at 28 days. |
-| `clickAction`                 | FCM, APNs      | The Android click action. On iOS it is used as the category when `category` is not set.                                                      |
-| `locKey`, `locArgs`           | FCM, APNs      | The localization key and arguments for the body. Pass `locArgs` as a JSON string array, for example `'["Ana"]'`.                             |
-| `titleLocKey`, `titleLocArgs` | FCM, APNs      | The localization key and arguments for the title. Pass `titleLocArgs` as a JSON string array.                                                |
+| Field                         | Services       | Description                                                                                                                                   |
+| ----------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`, `body`               | FCM, APNs      | The notification title and text.                                                                                                              |
+| `custom`                      | FCM, APNs, ADM | Your own key/value data. See [Custom data](#custom-data).                                                                                     |
+| `topic`                       | iOS            | Your app's bundle ID. APNs requires it.                                                                                                       |
+| `priority`                    | FCM, APNs      | Either `'high'` (the default) or `'normal'`. APNs receives 10 or 5.                                                                           |
+| `badge`                       | FCM, APNs      | The app icon badge count. On Android it is used when `notificationCount` is not set.                                                          |
+| `sound`                       | FCM, APNs      | A sound file name, or `'default'`. For APNs critical alerts, `{ critical: 1, name, volume }`. Don't send the object form to FCM destinations. |
+| `collapseKey`                 | FCM, APNs      | Notifications with the same key replace each other. It is sent as `collapseKey` on Android and as `apns-collapse-id` on iOS.                  |
+| `contentAvailable`            | iOS            | Set to `true` to wake the app in the background.                                                                                              |
+| `silent`                      | FCM, APNs      | Sends a background push. See [Silent notifications](#silent-notifications).                                                                   |
+| `timeToLive`                  | FCM, APNs, ADM | How long the service keeps trying to deliver, in seconds. The default is 28 days.                                                             |
+| `expiry`                      | FCM, APNs, ADM | A Unix timestamp in seconds after which the notification is dropped. It takes precedence over `timeToLive`. For FCM it is capped at 28 days.  |
+| `clickAction`                 | FCM, APNs      | The Android click action. On iOS it is used as the category when `category` is not set.                                                       |
+| `locKey`, `locArgs`           | FCM, APNs      | The localization key and arguments for the body. Pass `locArgs` as a string array, or as a JSON string array such as `'["Ana"]'`.             |
+| `titleLocKey`, `titleLocArgs` | FCM, APNs      | The localization key and arguments for the title. Pass `titleLocArgs` as a string array or a JSON string array.                               |
 
 ### Custom data
 
