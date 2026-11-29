@@ -229,7 +229,7 @@ Destinations that the library can't route come back in an entry with `method: 'u
 
 ## Upgrading
 
-- Version 7 requires Node.js 24 or later.
+- Version 7 requires Node.js 24 or later. The package now ships `src/` instead of the Babel output in `lib/`, so deep imports change from `node-pushnotifications/lib/...` to `node-pushnotifications/src/...`.
 - Version 6 requires Node.js 20 or later.
 - Version 5 removed GCM. Android notifications now go through FCM, so replace `settings.gcm` with `settings.fcm`.
 
