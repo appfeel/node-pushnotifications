@@ -1,6 +1,6 @@
 'use strict';
 
-const { buildAndroidMessage, buildApnsMessage } = require('./tools');
+const { buildAndroidMessage, buildApnsMessage, customToObject } = require('./tools');
 
 class FcmMessage {
   constructor(params) {
@@ -47,7 +47,7 @@ class FcmMessage {
   static build(params, options) {
     const { providersExclude = [], ...fcmMessageParams } = params;
 
-    const data = this.normalizeDataParams(fcmMessageParams.custom);
+    const data = this.normalizeDataParams(customToObject(fcmMessageParams.custom));
 
     const createParams = { data };
 

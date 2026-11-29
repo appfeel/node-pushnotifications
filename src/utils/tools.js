@@ -17,6 +17,9 @@ const extractTimeToLive = (data) => {
 
 const expiryFromTtl = (ttl) => ttl + Math.floor(Date.now() / 1000);
 
+// A string custom is sent as { message }, as in the Android data
+const customToObject = (custom) => (typeof custom === 'string' ? { message: custom } : custom);
+
 const extractExpiry = (data) => {
   if (typeof data?.expiry === 'number') return data.expiry;
   if (typeof data?.timeToLive === 'number') return expiryFromTtl(data.timeToLive);
@@ -165,7 +168,7 @@ const buildApnsMessage = (data) => {
     expiry: extractExpiry(data),
     priority: data.priority === 'normal' || data.silent === true ? 5 : 10,
     encoding: data.encoding,
-    payload: data.custom || {},
+    payload: customToObject(data.custom) || {},
     badge: getPropValueOrUndefinedIfIsSilent('badge', data),
     sound: getPropValueOrUndefinedIfIsSilent('sound', data),
     alert: getPropValueOrUndefinedIfIsSilent('alert', getParsedAlertOrDefault(data)),
@@ -195,4 +198,5 @@ module.exports = {
 
   buildApnsMessage,
   buildAndroidMessage,
+  customToObject,
 };

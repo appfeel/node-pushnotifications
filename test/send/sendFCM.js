@@ -537,6 +537,25 @@ describe('push-notifications-fcm', () => {
     });
   });
 
+  describe('string custom', () => {
+    let stub;
+
+    beforeEach(() => {
+      stub = sinon.stub(fbMessaging.prototype, 'sendEach').resolves(okResponse);
+    });
+
+    afterEach(() => {
+      stub.restore();
+    });
+
+    it('sends it as message in data, like the Android data', async () => {
+      await pn.send(regIds, { ...message, custom: 'hi' });
+      const [[sent]] = stub.firstCall.args;
+      expect(sent.data).to.deep.equal({ message: 'hi' });
+      expect(sent.android.data.message).to.equal('hi');
+    });
+  });
+
   describe('topics and conditions', () => {
     let stub;
     let sentMessages;
